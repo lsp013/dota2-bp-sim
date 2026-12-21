@@ -147,6 +147,7 @@ export const HERO_PINYIN = {
   137: { f: ['shou', 'yeshou'], i: ['s', 'ys'] },
   138: { f: ['qiongyingbiling', 'nailv', 'nailu'], i: ['qybl', 'nl'] },
   145: { f: ['kai', 'kaizi'], i: ['k', 'kz'] },
+  150: { f: ['beigezhiyou', 'beige'], i: ['bgzy', 'bg'] },
   155: { f: ['langge', 'lage'], i: ['lg'] },
 };
 

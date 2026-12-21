@@ -170,6 +170,7 @@ export const HERO_ZH = {
   137: '兽',
   138: '琼英碧灵',
   145: '凯',
+  150: '贝格至友',
   155: '朗戈',
 };
 
@@ -316,6 +317,7 @@ export const HERO_NICKNAMES = {
   137: ['野兽', 'Primal Beast', '獸'],
   138: ['奶绿', 'Muerta'],
   145: ['Kez', '凯兹', '凯滋'],
+  150: ['贝格', 'Bex', 'Bogg', 'Bex & Bogg'],
   155: ['Largo', '朗格', '拉戈'],
 };
 
