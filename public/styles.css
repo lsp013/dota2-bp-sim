@@ -1,46 +1,64 @@
 /* ==========================================================================
    Dota 2 BP 模拟器 — 视觉层
    --------------------------------------------------------------------------
-   风格：Retro-Futurism / CRT 终端（复古未来主义）
-     · 近黑底色 + 青/品红霓虹
-     · 数字与拉丁字母用等宽字，中文用系统黑体兜底
-     · 方角、细边框、角落括线（corner bracket）代替大圆角卡片
+   风格：Obsidian Command Deck（暗色战术台）
+     · 近黑深蓝底 + 极淡的极光光晕
+     · 磨砂玻璃卡片、细发丝描边、上沿一线高光
+     · 主色冰蓝 / 靛紫；语义色（我方绿、敌方红、ban 琥珀、克制绿/黄/红）不动
+     · 数字与拉丁小标签用系统等宽字（仪表感），中文走系统黑体
 
    两条自我约束：
-   1. 不引外部字体。用户在中国大陆，fonts.googleapis.com 基本连不上，
-      而远程字体与本项目「零依赖、少运维」的定位冲突。等宽感靠系统字体栈。
-   2. 语义色不动。敌方=红、我方=绿、非常克制=绿/克制=黄/不克制=红
-      是数据本身的编码，霓虹只在背景、边框、强调元素上做文章。
+   1. 不引外部字体。fonts.googleapis.com 在中国大陆基本连不上，且违背
+      本项目「零依赖、少运维」的定位。等宽感靠系统字体栈。
+   2. 语义色不动。我方=绿、敌方=红、克制=绿/黄/红 是数据本身的编码；
+      强调色只用在交互控件、焦点和装饰元素上。
    ========================================================================== */
 
 :root {
-  /* 底色：偏蓝的近黑，比纯黑有层次，也不会在 OLED 上和边框糊在一起 */
-  --bg: #05070c;
-  --panel: #090d14;
-  --panel-2: #0e141d;
-  --panel-3: #131c27;
-  --border: #1d2a3a;
-  --border-hi: #2c4056;
+  --bg: #070a11;
+  --bg-deep: #05080d;
 
-  --text: #dce7f2;
-  --muted: #8298ad;
+  /* 表面由深到浅 */
+  --panel: #0d1320;
+  --panel-2: #111927;
+  --panel-3: #172235;
 
-  /* 霓虹强调色 */
-  --cyan: #2ff0ff;
-  --cyan-2: #12b8cc;
-  --magenta: #ff4fd8;
-  --accent: var(--cyan);
+  --line: rgba(148, 180, 230, .12);
+  --line-2: rgba(148, 180, 230, .22);
+  --line-3: rgba(148, 180, 230, .34);
+
+  --text: #e9eef6;
+  --text-2: #c6d2e2;
+  --muted: #93a4ba;
+  --dim: #7b8ca3;
+
+  /* 强调色：冰蓝 + 靛紫（不参与任何语义） */
+  --accent: #6cb6ff;
+  --accent-2: #93cbff;
+  --accent-deep: #3f8fff;
+  --violet: #9b8cff;
+  --gold: #f6c453;
 
   /* 语义色（数据含义，勿随意替换） */
-  --green: #2ee6a0;
-  --yellow: #ffcf5c;
-  --red: #ff5c7a;
+  --green: #3ddc97;
+  --yellow: #f5c04e;
+  --red: #ff7085;
 
-  --rad: 3px;
+  --rad-sm: 8px;
+  --rad: 10px;
+  --rad-lg: 14px;
+  --rad-xl: 18px;
+
+  --card-bg: linear-gradient(180deg, rgba(25, 35, 54, .72), rgba(13, 19, 31, .88));
+  --card-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 18px 40px -28px rgba(0, 0, 0, .9);
+
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
     "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", "SF Mono", "Cascadia Mono",
     "Cascadia Code", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* 桌面端内容列宽 1160px；顶栏/信息条的左右内边距与之对齐 */
+  --page: 1160px;
 }
 
 * { box-sizing: border-box; }
@@ -55,693 +73,900 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   background:
-    radial-gradient(1100px 520px at 50% -12%, rgba(47, 240, 255, .07), transparent 72%),
-    radial-gradient(820px 460px at 106% 104%, rgba(255, 79, 216, .055), transparent 70%),
+    radial-gradient(1100px 560px at 50% -16%, rgba(108, 182, 255, .12), transparent 70%),
+    radial-gradient(860px 480px at 108% 6%, rgba(155, 140, 255, .085), transparent 72%),
+    radial-gradient(760px 520px at -8% 100%, rgba(61, 220, 151, .045), transparent 70%),
     var(--bg);
+  background-attachment: fixed;
   color: var(--text);
   font: 15px/1.55 var(--font-ui);
   padding-bottom: env(safe-area-inset-bottom);
   -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* 曾经这里有一层全局 CRT 扫描线（body::after 的 repeating-linear-gradient）。
-   已移除：1px 的横纹盖在文字和小图标上，在手机上尤其糊，读起来很累。
-   年代感改由底色的霓虹光晕、等宽标题、角落括线承担——这些不影响可读性。 */
+::selection { background: rgba(108, 182, 255, .38); color: #fff; }
 
-/* 选中文字用反色块——像终端里的光标块，比半透明高亮更有年代感 */
-::selection { background: var(--magenta); color: #0a0410; }
-
-/* 焦点环统一走青色，键盘导航时才出现 */
-:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---------- top bar ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 30;
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px;
-  padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
-  background: linear-gradient(180deg, rgba(5, 7, 12, .97), rgba(5, 7, 12, .85));
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--border);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, .55);
-}
-/* 底沿的一道光，CRT 面板的分隔线 */
-.topbar::after {
-  content: "";
-  position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(47, 240, 255, .55) 22%, rgba(255, 79, 216, .4) 78%, transparent);
-  opacity: .75;
-}
-.topbar h1 {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 15px; font-weight: 700;
-  letter-spacing: .16em; text-transform: uppercase;
-  color: #eaf6ff;
-  text-shadow: 0 0 16px rgba(47, 240, 255, .45);
-  white-space: nowrap;
-}
-.topbar h1 span {
-  color: var(--cyan); font-weight: 400;
-  /* 中文标题在等宽栈里会回退到黑体，靠字距保持「终端」味 */
-  letter-spacing: .1em;
+  padding-top: calc(10px + env(safe-area-inset-top));
+  padding-bottom: 10px;
+  padding-left: max(16px, calc((100% - var(--page)) / 2 + 16px));
+  padding-right: max(16px, calc((100% - var(--page)) / 2 + 16px));
+  background: rgba(7, 10, 17, .78);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 12px 30px -18px rgba(0, 0, 0, .8);
 }
 
-/* 胶囊按钮 → 方角小控件，更接近老式仪器上的按键 */
+.brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.brand-mark {
+  flex: 0 0 auto; width: 28px; height: 28px; display: block;
+  filter: drop-shadow(0 4px 10px rgba(61, 220, 151, .18)) drop-shadow(0 4px 10px rgba(255, 112, 133, .14));
+}
+.brand-mark svg { display: block; width: 100%; height: 100%; }
+
+.topbar h1 {
+  margin: 0;
+  font-size: 17px; font-weight: 800; line-height: 1;
+  letter-spacing: .01em; white-space: nowrap;
+  color: var(--text);
+}
+.topbar h1 b { font-weight: 800; color: #fff; }
+.topbar h1 span {
+  font-weight: 700;
+  letter-spacing: .02em;
+  background: linear-gradient(90deg, #8fd0ff, #b3a7ff);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+}
+
+.topbar-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+
 .meta-btn,
 .star-btn {
-  background: var(--panel-2); color: var(--text);
-  border: 1px solid var(--border); border-radius: var(--rad);
-  padding: 5px 11px; font-size: 13px; cursor: pointer;
-  font-family: var(--font-mono); letter-spacing: .04em;
-  transition: border-color .15s, color .15s, box-shadow .15s;
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 34px; padding: 0 12px;
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-family: var(--font-ui); font-size: 12.5px; font-weight: 500;
+  cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, color .15s, background .15s, box-shadow .15s;
 }
-.meta-btn:active { background: var(--panel-3); }
-.meta-btn:hover { border-color: var(--cyan-2); color: #fff; }
+.meta-btn:hover {
+  border-color: var(--line-3); color: #fff; background: rgba(255, 255, 255, .06);
+}
+.meta-btn:active { background: rgba(255, 255, 255, .09); }
 
 /* GitHub star link. Cannot star on the user's behalf — a static site has no
    OAuth — so it opens the repo, where the real Star button lives. */
-.topbar-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
-.star-btn {
-  display: inline-flex; align-items: center; gap: 5px;
-  text-decoration: none;
-}
+.star-btn { text-decoration: none; }
 .star-btn:hover, .star-btn:focus-visible {
-  border-color: var(--yellow); color: #fff;
-  box-shadow: 0 0 14px -6px var(--yellow);
+  border-color: rgba(246, 196, 83, .55); color: #fff;
+  background: rgba(246, 196, 83, .08);
+  box-shadow: 0 0 18px -8px rgba(246, 196, 83, .6);
 }
-.star-btn:active { background: var(--panel-3); }
-.star-icon { color: var(--yellow); font-size: 14px; line-height: 1; }
+.star-btn:active { background: rgba(246, 196, 83, .13); }
+.star-icon { color: var(--gold); font-size: 14px; line-height: 1; }
 .star-count {
-  color: var(--muted); font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  border-left: 1px solid var(--border); padding-left: 6px;
+  color: var(--muted); font-size: 11.5px;
+  font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+  border-left: 1px solid var(--line); padding-left: 6px;
 }
 
 .meta-panel {
-  padding: 12px 14px; margin: 0;
-  background: var(--panel-2); border-bottom: 1px solid var(--border);
-  font-size: 13px; color: var(--muted); line-height: 1.7;
+  margin: 0;
+  padding: 12px max(16px, calc((100% - var(--page)) / 2 + 16px));
+  background: rgba(9, 14, 24, .94);
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px; color: var(--muted); line-height: 1.75;
+  display: flex; flex-direction: column; gap: 2px;
+  animation: unfold .2s ease both;
 }
-.meta-panel b { color: var(--text); font-weight: 600; }
+.meta-panel b { color: var(--text-2); font-weight: 600; }
 .meta-panel code {
-  font-family: var(--font-mono); color: var(--cyan);
-  background: rgba(47, 240, 255, .07); padding: 1px 4px; border-radius: 2px;
+  font-family: var(--font-mono); color: var(--accent);
+  background: rgba(108, 182, 255, .1); padding: 1px 5px; border-radius: 5px;
 }
+@keyframes unfold { from { opacity: 0; transform: translateY(-4px); } }
 
+/* ---------- loading ---------- */
 .loading {
-  padding: 40px 14px; text-align: center; color: var(--muted);
-  font-family: var(--font-mono); letter-spacing: .12em; text-transform: uppercase;
-  animation: blink 1.4s steps(2, end) infinite;
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  min-height: 52vh; padding: 32px 20px; text-align: left;
+  color: var(--muted); font-size: 13px; letter-spacing: .04em;
 }
-@keyframes blink { 50% { opacity: .45; } }
+.loading::before {
+  content: "";
+  width: 22px; height: 22px; flex: 0 0 auto;
+  border-radius: 50%;
+  border: 2px solid rgba(108, 182, 255, .18);
+  border-top-color: var(--accent);
+  animation: spin .8s linear infinite;
+}
+.loading.error {
+  flex-direction: column; text-align: center; line-height: 1.8;
+  color: var(--red); letter-spacing: 0; font-size: 13px;
+}
+.loading.error::before { display: none; }
+.loading.error code {
+  font-family: var(--font-mono); color: var(--accent);
+  background: rgba(108, 182, 255, .1); padding: 1px 5px; border-radius: 5px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } }
 
-main { padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+main {
+  width: 100%; max-width: var(--page);
+  margin: 0 auto;
+  padding: 16px 16px 108px;
+  display: flex; flex-direction: column; gap: 14px;
+  animation: fadeUp .28s ease both;
+}
 
-/* ---------- 通用面板外观 ---------- */
-/* 角落括线：只画左上、右上两个 L 形，比整圈发光克制，也够「仪器面板」 */
+/* ---------- shared card surface ---------- */
 .controls, .team, .panel {
   position: relative;
-  background: linear-gradient(180deg, rgba(19, 28, 39, .62), rgba(9, 13, 20, .92));
-  border: 1px solid var(--border);
-  border-radius: var(--rad);
+  background: var(--card-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--rad-lg);
+  box-shadow: var(--card-shadow);
 }
-.controls::before, .team::before, .panel::before {
-  content: "";
-  position: absolute; inset: -1px;
-  pointer-events: none;
-  background:
-    linear-gradient(var(--cyan-2), var(--cyan-2)) 0 0 / 11px 1px no-repeat,
-    linear-gradient(var(--cyan-2), var(--cyan-2)) 0 0 / 1px 11px no-repeat,
-    linear-gradient(var(--cyan-2), var(--cyan-2)) 100% 0 / 11px 1px no-repeat,
-    linear-gradient(var(--cyan-2), var(--cyan-2)) 100% 0 / 1px 11px no-repeat;
-  opacity: .5;
-}
-/* 浮动层（推荐卡、拖拽幽灵）不参与括线，避免视觉噪音过载 */
 
 /* ---------- controls ---------- */
 .controls {
-  padding: 12px;
-  display: flex; flex-direction: column; gap: 10px;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "modes actions" "hint actions";
+  align-items: center;
+  column-gap: 16px; row-gap: 6px;
 }
-.weight-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-.weight-row label {
-  display: flex; flex-direction: column; gap: 5px;
-  font-size: 11px; color: var(--muted); flex: 1 1 110px;
-  font-family: var(--font-mono); letter-spacing: .08em; text-transform: uppercase;
+.mode-row {
+  grid-area: modes;
+  justify-self: start;
+  display: inline-flex; gap: 2px; padding: 3px;
+  background: rgba(4, 8, 14, .55);
+  border: 1px solid var(--line);
+  border-radius: 999px;
 }
-.weight-row label.min-games { flex: 0 1 auto; }
+.mode-row button {
+  background: transparent; color: var(--muted); border: none;
+  border-radius: 999px;
+  padding: 6px 15px;
+  font-size: 13px; font-weight: 500; font-family: inherit;
+  cursor: pointer; white-space: nowrap;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.mode-row button:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
+.mode-row button.active {
+  background: linear-gradient(180deg, #84c9ff, #4f9ef2);
+  color: #06121f; font-weight: 700;
+  box-shadow: 0 6px 16px -8px rgba(108, 182, 255, .85), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+#modeHint {
+  grid-area: hint;
+  margin: 0;
+  font-size: 12px; line-height: 1.5; color: var(--muted);
+}
+.weight-row {
+  grid-area: actions;
+  display: flex; align-items: center; justify-content: flex-end;
+  gap: 10px; flex-wrap: wrap;
+}
+.weight-row label.min-games {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--muted); white-space: nowrap;
+}
 
 select, input[type=search] {
-  background: var(--panel-2); color: var(--text);
-  border: 1px solid var(--border); border-radius: var(--rad);
-  padding: 7px 10px; font-size: 14px; font-family: inherit;
+  background: rgba(4, 8, 14, .55);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--rad-sm);
+  font-family: inherit;
   transition: border-color .15s, box-shadow .15s, background .15s;
 }
-select:hover, input[type=search]:hover { border-color: var(--border-hi); }
+select { padding: 6px 8px; font-size: 13px; }
+select:hover, input[type=search]:hover { border-color: var(--line-3); }
 select:focus, input[type=search]:focus {
-  border-color: var(--cyan-2); outline: none;
-  box-shadow: 0 0 0 1px rgba(47, 240, 255, .25), 0 0 18px -8px var(--cyan);
+  border-color: var(--accent); outline: none;
+  box-shadow: 0 0 0 3px rgba(108, 182, 255, .16);
 }
-select { font-family: var(--font-mono); }
-input[type=search]::placeholder { color: #6f8499; }
 
 .btn {
-  border: 1px solid var(--border); background: var(--panel-2);
-  color: var(--text); border-radius: var(--rad); padding: 8px 14px;
-  font-size: 13px; cursor: pointer;
-  font-family: var(--font-mono); letter-spacing: .08em;
-  transition: border-color .15s, color .15s, box-shadow .15s, background .15s;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, .035);
+  color: var(--text-2); border-radius: var(--rad-sm); padding: 7px 12px;
+  font-size: 12.5px; font-family: inherit; cursor: pointer;
+  transition: border-color .15s, color .15s, background .15s, box-shadow .15s;
 }
-.btn:hover { border-color: var(--border-hi); color: #fff; }
-.btn:active { background: var(--panel-3); }
-.btn.danger { color: var(--red); border-color: rgba(255, 92, 122, .35); margin-left: auto; }
+.btn:hover { border-color: var(--line-3); color: #fff; background: rgba(255, 255, 255, .06); }
+.btn:active { background: rgba(255, 255, 255, .09); }
+.btn.danger { color: var(--red); border-color: rgba(255, 112, 133, .32); }
 .btn.danger:hover {
-  border-color: var(--red); background: rgba(255, 92, 122, .1);
-  box-shadow: 0 0 16px -8px var(--red);
+  border-color: rgba(255, 112, 133, .7); color: #ffd7dd;
+  background: rgba(255, 112, 133, .1);
+  box-shadow: 0 0 18px -10px rgba(255, 112, 133, .7);
 }
 
 /* ---------- teams ---------- */
-.teams { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-@media (max-width: 560px) { .teams { grid-template-columns: 1fr; } }
+.teams { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 640px) { .teams { grid-template-columns: 1fr; gap: 12px; } }
 
 .team {
-  padding: 12px;
-  transition: border-color .15s, background .15s, box-shadow .2s;
+  padding: 12px 14px 14px;
+  transition: border-color .18s, box-shadow .18s;
+}
+.team.ours {
+  background:
+    linear-gradient(180deg, rgba(61, 220, 151, .06), transparent 48%),
+    var(--card-bg);
+}
+.team.theirs {
+  background:
+    linear-gradient(180deg, rgba(255, 112, 133, .06), transparent 48%),
+    var(--card-bg);
 }
 .team h2 {
-  margin: 0 0 10px; font-size: 12px; font-weight: 700;
-  color: var(--muted); text-transform: uppercase; letter-spacing: .18em;
-  font-family: var(--font-mono);
+  margin: 0 0 10px;
   display: flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 600; letter-spacing: .02em;
+  color: var(--text-2); text-transform: none;
 }
+.team h2::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%;
+  flex: 0 0 auto;
+}
+.team.ours h2::before { background: var(--green); box-shadow: 0 0 10px rgba(61, 220, 151, .75); }
+.team.theirs h2::before { background: var(--red); box-shadow: 0 0 10px rgba(255, 112, 133, .75); }
 .team h2 span {
-  color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: .04em;
+  font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+  font-weight: 700; font-size: 21px; line-height: 1; letter-spacing: -.02em;
 }
-.team.ours h2 { color: var(--green); text-shadow: 0 0 14px rgba(46, 230, 160, .35); }
-.team.theirs h2 { color: var(--red); text-shadow: 0 0 14px rgba(255, 92, 122, .35); }
+.team.ours h2 span { color: var(--green); }
+.team.theirs h2 span { color: var(--red); }
 
-.slots { display: flex; flex-wrap: wrap; gap: 8px; min-height: 48px; }
-/* Hero name removed: the slot is just the portrait, and clicking it removes the
-   pick, so it reads as one button-like target. */
-.slot {
-  display: flex; align-items: center; justify-content: center;
-  background: var(--panel-2); border: 1px solid var(--border);
-  border-radius: var(--rad); padding: 3px;
-  width: 48px; height: 48px;
-  cursor: pointer;
-  transition: border-color .15s, background .15s, box-shadow .15s;
+/* Which side a tap in the hero pool will fill. The pill label sits on the
+   card's top edge so the armed bucket is never ambiguous. */
+.team.active-target, .ban-panel.active-target { animation: none; }
+.team.ours.active-target {
+  border-color: rgba(61, 220, 151, .55);
+  box-shadow: 0 0 0 1px rgba(61, 220, 151, .28), 0 16px 40px -24px rgba(61, 220, 151, .55), var(--card-shadow);
 }
-.slot img {
-  width: 100%; height: 100%;
-  object-fit: cover; object-position: center;
-  border-radius: 2px; display: block;
+.team.theirs.active-target {
+  border-color: rgba(255, 112, 133, .55);
+  box-shadow: 0 0 0 1px rgba(255, 112, 133, .28), 0 16px 40px -24px rgba(255, 112, 133, .55), var(--card-shadow);
 }
-.slot:hover, .slot:focus-visible {
-  border-color: var(--red);
-  background: rgba(255, 92, 122, .09);
-  box-shadow: 0 0 16px -8px var(--red);
-  outline: none;
+.ban-panel.active-target {
+  border-color: rgba(245, 192, 78, .55);
+  box-shadow: 0 0 0 1px rgba(245, 192, 78, .26), 0 16px 40px -24px rgba(245, 192, 78, .5), var(--card-shadow);
 }
-.slot.empty {
-  color: #61758a; border-style: dashed;
-  font-size: 10px; cursor: default;
-  font-family: var(--font-mono); letter-spacing: .1em;
+.team.active-target::after, .ban-panel.active-target::after {
+  position: absolute; top: -10px; right: 12px;
+  padding: 2px 9px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 600; line-height: 1.5; letter-spacing: .03em;
+  background: #0c1320; border: 1px solid currentColor;
+  pointer-events: none; white-space: nowrap;
+  z-index: 1;
 }
-.slot.empty:hover { border-color: var(--border); background: var(--panel-2); box-shadow: none; }
+.team.ours.active-target::after { content: "点击英雄加入"; color: var(--green); }
+.team.theirs.active-target::after { content: "点击英雄加入"; color: var(--red); }
+.ban-panel.active-target::after { content: "点击英雄 ban"; color: var(--yellow); }
 
-/* Which side a tap in the hero pool will fill. */
-.team.active-target { border-color: var(--border-hi); animation: armed 2.6s ease-in-out infinite; }
-.team.active-target.ours { border-color: rgba(46, 230, 160, .55); }
-.team.active-target.theirs { border-color: rgba(255, 92, 122, .55); }
-@keyframes armed {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(47, 240, 255, 0); }
-  50% { box-shadow: 0 0 22px -10px rgba(47, 240, 255, .9); }
+.team.drop-hover { animation: none; }
+.team.ours.drop-hover {
+  border-color: var(--green); background: rgba(61, 220, 151, .07);
+  box-shadow: 0 0 28px -12px rgba(61, 220, 151, .8);
 }
-.team.drop-hover {
-  border-color: var(--accent); background: rgba(47, 240, 255, .06);
-  box-shadow: 0 0 24px -10px var(--cyan);
+.team.theirs.drop-hover {
+  border-color: var(--red); background: rgba(255, 112, 133, .07);
+  box-shadow: 0 0 28px -12px rgba(255, 112, 133, .8);
 }
-.team.drop-hover.ours { border-color: var(--green); background: rgba(46, 230, 160, .07); }
-.team.drop-hover.theirs { border-color: var(--red); background: rgba(255, 92, 122, .07); }
-/* 拖到上方时以落点颜色为准，别让「已武装」的呼吸光继续抢注意力 */
-.team.active-target.drop-hover { animation: none; }
-.team.full-flash {
-  border-color: var(--red);
-  animation: shake .3s ease-in-out 2;
-}
+.team.full-flash { border-color: var(--red); animation: shake .3s ease-in-out 2; }
 @keyframes shake {
   0%, 100% { transform: translateX(0); }
   25% { transform: translateX(-4px); }
   75% { transform: translateX(4px); }
 }
 .pool.drop-hover, [data-drop="pool"].drop-hover {
-  border-color: var(--red); background: rgba(255, 92, 122, .07);
+  border-color: var(--red); background: rgba(255, 112, 133, .06);
+  box-shadow: 0 0 28px -12px rgba(255, 112, 133, .7);
+}
+
+.slots { display: flex; flex-wrap: wrap; gap: 8px; min-height: 52px; }
+
+/* Icon-only slot: the portrait is the button. A hover overlay turns it into an
+   explicit "× remove" target on pointer devices; a plain tap removes too. */
+.slot {
+  position: relative;
+  width: 52px; height: 52px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0;
+  background: rgba(4, 8, 14, .45);
+  border: 1px solid var(--line);
+  border-radius: var(--rad);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+.slot img {
+  width: 100%; height: 100%;
+  object-fit: cover; object-position: center;
+  display: block;
+}
+.slot:not(.empty)::after {
+  content: "×";
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  font-size: 22px; line-height: 1; color: #fff;
+  background: rgba(6, 10, 17, .6);
+  opacity: 0; pointer-events: none;
+  transition: opacity .15s;
+}
+.slot:not(.empty):hover, .slot:not(.empty):focus-visible {
+  border-color: var(--red);
+  box-shadow: 0 0 0 1px rgba(255, 112, 133, .32), 0 8px 22px -12px rgba(255, 112, 133, .7);
+  outline: none;
+}
+.slot:not(.empty):hover::after, .slot:not(.empty):focus-visible::after { opacity: 1; }
+
+.slot.empty {
+  flex-direction: column; gap: 1px;
+  border-style: dashed; border-color: rgba(148, 180, 230, .18);
+  background: rgba(4, 8, 14, .22);
+  color: var(--dim);
+  font-size: 9px; letter-spacing: .08em; cursor: default;
+  overflow: visible;
+}
+.slot.empty::before {
+  content: "+";
+  font-family: var(--font-mono); font-size: 15px; line-height: 1;
+  color: var(--muted); opacity: .75;
 }
 
 /* ---------- panels ---------- */
-.panels { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-@media (max-width: 860px) { .panels { grid-template-columns: 1fr; } }
+.panels { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+@media (max-width: 900px) { .panels { grid-template-columns: 1fr; gap: 12px; } }
 
-.panel { padding: 12px; }
+.panel { padding: 12px 14px 14px; }
 .panel h3 {
-  margin: 0 0 4px; font-size: 13px; font-weight: 700;
-  font-family: var(--font-mono); letter-spacing: .14em; text-transform: uppercase;
-  color: #b9cfe0;
+  margin: 0 0 8px;
+  display: flex; align-items: center; gap: 8px;
+  font-size: 14px; font-weight: 700; letter-spacing: .01em;
+  color: var(--text);
 }
 .panel h3::before {
-  content: "▚ ";
-  color: var(--cyan); opacity: .7;
+  content: "";
+  width: 3px; height: 15px; border-radius: 2px; flex: 0 0 auto;
+  background: linear-gradient(180deg, var(--accent), var(--violet));
+  box-shadow: 0 0 10px rgba(108, 182, 255, .45);
 }
-.hint { margin: 0 0 10px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.hint { margin: 0 0 10px; font-size: 12px; color: var(--muted); line-height: 1.55; }
+.hint b { color: var(--text-2); font-weight: 600; }
 
-/* ---------- recommendation cards ---------- */
 /* The hero pool and the recommendation list sit side by side, so BOTH are
    height-capped with their own scrollbar: neither list can push the other off
    the screen, and the two columns stay aligned. */
-.recs {
-  display: flex; flex-direction: column; gap: 8px;
-  max-height: min(70vh, 620px);
-}
-.pool { max-height: min(70vh, 620px); }
 .recs, .pool {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 6px;
   scrollbar-width: thin;
-  scrollbar-color: var(--border-hi) transparent;
+  scrollbar-color: rgba(148, 180, 230, .3) transparent;
 }
-.recs::-webkit-scrollbar, .pool::-webkit-scrollbar { width: 8px; }
+.recs::-webkit-scrollbar, .pool::-webkit-scrollbar { width: 7px; }
 .recs::-webkit-scrollbar-track, .pool::-webkit-scrollbar-track { background: transparent; }
 .recs::-webkit-scrollbar-thumb, .pool::-webkit-scrollbar-thumb {
-  background: var(--border-hi); border-radius: 4px;
+  background: rgba(148, 180, 230, .26); border-radius: 99px;
 }
-.recs::-webkit-scrollbar-thumb:hover, .pool::-webkit-scrollbar-thumb:hover { background: var(--cyan-2); }
-@media (max-width: 860px) {
-  .recs { max-height: 46vh; }
+.recs::-webkit-scrollbar-thumb:hover, .pool::-webkit-scrollbar-thumb:hover {
+  background: rgba(108, 182, 255, .6);
+}
+.recs {
+  display: flex; flex-direction: column; gap: 8px;
+  max-height: min(72vh, 640px);
+}
+.pool {
+  display: grid; gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  max-height: min(72vh, 640px);
+  padding-bottom: 2px;
+}
+@media (max-width: 900px) {
+  .recs { max-height: 54vh; }
   .pool { max-height: 50vh; }
 }
-
-.rec {
-  display: flex; align-items: center; gap: 10px;
-  background:
-    linear-gradient(90deg, rgba(47, 240, 255, .05), transparent 42%),
-    var(--panel-2);
-  border: 1px solid var(--border);
-  border-left: 2px solid rgba(47, 240, 255, .3);
-  border-radius: var(--rad); padding: 8px 10px; cursor: pointer;
-  text-align: left; width: 100%; color: inherit;
-  font-family: inherit; font-size: 14px;
-  transition: border-color .15s, box-shadow .15s, background .15s;
-}
-.rec:hover, .rec:focus-visible {
-  border-color: rgba(47, 240, 255, .55);
-  border-left-color: var(--cyan);
-  box-shadow: 0 0 20px -10px var(--cyan), inset 0 0 30px -22px rgba(47, 240, 255, .8);
-  outline: none;
-}
-/* The evidence sheet lives behind this, since clicking the card now selects. */
-.rec-info {
-  flex: 0 0 auto;
-  background: none; border: 1px solid transparent; border-radius: var(--rad);
-  color: var(--muted); font-size: 15px; line-height: 1;
-  padding: 3px 5px; cursor: pointer; font-family: inherit;
-  transition: color .15s, border-color .15s;
-}
-.rec-info:hover, .rec-info:focus-visible {
-  color: var(--cyan); border-color: var(--border); outline: none;
-}
-.rec img {
-  width: 40px; height: 40px; border-radius: 2px; flex: 0 0 auto;
-  border: 1px solid var(--border);
-}
-.rec-main { flex: 1; min-width: 0; }
-.rec-name { display: flex; align-items: center; gap: 6px; font-weight: 600; }
-.rec-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-.rec-score {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums; font-weight: 700;
-  font-size: 15px; flex: 0 0 auto;
-  color: #eaf6ff; letter-spacing: -.02em;
-}
-.bar {
-  height: 3px; border-radius: 2px; background: #16222f;
-  margin-top: 5px; overflow: hidden;
-}
-.bar > i {
-  display: block; height: 100%;
-  background: linear-gradient(90deg, var(--cyan-2), var(--cyan));
-  box-shadow: 0 0 8px rgba(47, 240, 255, .6);
-}
-
-.tag {
-  font-size: 10px; padding: 1px 5px; border-radius: 2px;
-  border: 1px solid currentColor; font-weight: 500;
-  white-space: nowrap; font-family: var(--font-mono); letter-spacing: .04em;
-}
-.t-high { color: var(--green); }
-.t-medium { color: var(--yellow); }
-.t-low { color: var(--red); }
-
-/* Counter verdicts — three visually distinct bands. */
-.t-strong { color: var(--green); background: rgba(46, 230, 160, .13); }
-.t-mild { color: var(--yellow); background: rgba(255, 207, 92, .13); }
-.t-weak { color: var(--red); background: rgba(255, 92, 122, .13); }
-.t-unknown { color: var(--muted); }
-
-/* Keyboard cursor: the tile the arrow keys are on. Needs to read as "this one
-   will be picked by Enter" without competing with the used/target colours. */
-.pool-item.cursor {
-  outline: 2px solid var(--cyan);
-  outline-offset: 1px;
-  border-color: var(--cyan);
-  box-shadow: 0 0 18px -6px var(--cyan);
-}
-.pool-item.cursor.used { outline-color: var(--yellow); border-color: var(--yellow); box-shadow: none; }
-
-/* "不想玩他" on a recommendation card. Quiet until hovered: it sits on every
-   row, and a loud destructive button repeated 20 times is visual noise. */
-.rec-ban {
-  flex: 0 0 auto;
-  background: none; color: var(--muted);
-  border: 1px solid var(--border); border-radius: var(--rad);
-  padding: 3px 6px; font-size: 11px; line-height: 1.3; cursor: pointer;
-  font-family: inherit; white-space: nowrap;
-  transition: color .15s, border-color .15s, background .15s;
-}
-.rec-ban:hover, .rec-ban:focus-visible {
-  color: var(--red); border-color: var(--red); background: rgba(255, 92, 122, .12);
-  outline: none;
-}
-
-.rank {
-  flex: 0 0 auto; width: 20px; text-align: right;
-  color: var(--cyan-2); font-size: 12px;
-  font-family: var(--font-mono); font-variant-numeric: tabular-nums;
-}
-
-.empty-note { color: var(--muted); font-size: 13px; padding: 8px 0; }
 
 /* ---------- hero pool ---------- */
 .pool-head {
   display: flex; gap: 8px; align-items: center;
   flex-wrap: wrap; margin-bottom: 8px;
 }
-.pool-head input[type=search] { flex: 1 1 150px; min-width: 0; }
-
-/* Recommendation mode picker. Same segmented look as the side toggle, but it
-   selects an ALGORITHM rather than a drop target, so it keeps its own class. */
-.mode-row {
-  display: flex; border: 1px solid var(--border);
-  border-radius: var(--rad); overflow: hidden; align-self: flex-start;
-  background: var(--panel-2);
+.pool-head input[type=search] {
+  flex: 1 1 170px; min-width: 0;
+  height: 38px;
+  padding: 0 12px 0 34px;
+  border-radius: var(--rad);
+  font-size: 14px;
+  background-color: rgba(4, 8, 14, .55);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b8ca3' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 11px center;
+  background-size: 14px 14px;
+  -webkit-appearance: none; appearance: none;
 }
-.mode-row button {
-  background: transparent; color: var(--muted); border: none;
-  padding: 8px 14px; font-size: 13px; cursor: pointer;
-  font-family: var(--font-mono); letter-spacing: .06em; white-space: nowrap;
-  transition: background .15s, color .15s, box-shadow .15s;
-}
-.mode-row button + button { border-left: 1px solid var(--border); }
-.mode-row button:hover { color: var(--text); background: rgba(47, 240, 255, .06); }
-.mode-row button.active {
-  background: var(--cyan); color: #04121a; font-weight: 700;
-  box-shadow: 0 0 20px -4px rgba(47, 240, 255, .65);
-}
+.pool-head input[type=search]::placeholder { color: var(--dim); }
 
 .side-toggle {
-  display: flex; border: 1px solid var(--border);
-  border-radius: var(--rad); overflow: hidden; flex: 0 0 auto;
-  background: var(--panel-2);
+  flex: 0 0 auto;
+  display: flex; gap: 2px; padding: 3px;
+  background: rgba(4, 8, 14, .55);
+  border: 1px solid var(--line);
+  border-radius: 11px;
 }
 .side-toggle button {
   background: transparent; color: var(--muted); border: none;
-  padding: 8px 12px; font-size: 13px; cursor: pointer;
-  font-family: inherit; white-space: nowrap;
-  transition: background .15s, color .15s;
+  border-radius: var(--rad-sm);
+  padding: 6px 10px;
+  font-size: 12.5px; font-family: inherit; white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s, color .15s, box-shadow .15s;
 }
-.side-toggle button + button { border-left: 1px solid var(--border); }
 .side-toggle button:hover { color: var(--text); }
-.side-toggle button.active { color: #fff; font-weight: 600; }
-/* 三个落点各自的颜色，和上方面板的标题色对应 */
+.side-toggle button.active { font-weight: 600; }
 .side-toggle button[data-side=our].active {
-  background: rgba(46, 230, 160, .2); color: var(--green);
-  box-shadow: inset 0 0 0 1px rgba(46, 230, 160, .45);
+  color: var(--green); background: rgba(61, 220, 151, .14);
+  box-shadow: inset 0 0 0 1px rgba(61, 220, 151, .4);
 }
 .side-toggle button[data-side=enemy].active {
-  background: rgba(255, 92, 122, .2); color: var(--red);
-  box-shadow: inset 0 0 0 1px rgba(255, 92, 122, .45);
+  color: var(--red); background: rgba(255, 112, 133, .14);
+  box-shadow: inset 0 0 0 1px rgba(255, 112, 133, .4);
 }
 .side-toggle button[data-side=ban].active {
-  background: rgba(255, 207, 92, .18); color: var(--yellow);
-  box-shadow: inset 0 0 0 1px rgba(255, 207, 92, .45);
+  color: var(--yellow); background: rgba(245, 192, 78, .14);
+  box-shadow: inset 0 0 0 1px rgba(245, 192, 78, .4);
 }
 
-/* Icon-only grid: names and attribute letters were noise in a pool you
-   navigate by recognising portraits, so the tiles are now square artwork.
-   minmax(44px) keeps the tap target at the 44px touch minimum. */
-.pool {
-  display: grid; gap: 5px; margin-top: 10px;
-  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
-  align-content: start;
-  /* 极淡的网格底，让「池子」有仪器刻度盘的质感 */
-  background-image:
-    linear-gradient(rgba(47, 240, 255, .04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(47, 240, 255, .04) 1px, transparent 1px);
-  background-size: 22px 22px;
-}
+/* Icon-only grid: names and attribute letters were noise in a pool you navigate
+   by recognising portraits. minmax(46px) keeps a comfortable touch target. */
 .pool-item {
+  position: relative;
   display: flex; align-items: center; justify-content: center;
-  background: var(--panel-2); border: 1px solid var(--border);
-  border-radius: var(--rad); padding: 3px; cursor: grab;
-  aspect-ratio: 1 / 1; overflow: hidden;
-  transition: border-color .12s, box-shadow .12s, transform .12s;
+  aspect-ratio: 1 / 1; padding: 0;
+  background: rgba(4, 8, 14, .45);
+  border: 1px solid var(--line);
+  border-radius: var(--rad);
+  overflow: hidden; cursor: grab;
+  transition: transform .12s, border-color .12s, box-shadow .12s, background .12s,
+    opacity .15s, filter .15s;
+}
+.pool-item img {
+  width: 100%; height: 100%;
+  object-fit: cover; object-position: center;
+  display: block;
 }
 .pool-item:hover {
-  border-color: var(--accent);
-  box-shadow: 0 0 16px -6px var(--cyan);
+  border-color: rgba(108, 182, 255, .65);
+  box-shadow: 0 0 0 1px rgba(108, 182, 255, .25), 0 10px 22px -12px rgba(108, 182, 255, .65);
 }
-/* 抬升只在真正有指针悬停的设备上做：触屏上 :hover 会「粘住」，
-   粘住的位移比没有位移更糟。 */
+/* 抬升只在真正有指针悬停的设备上做：触屏上 :hover 会「粘住」。 */
 @media (hover: hover) and (pointer: fine) {
-  .pool-item:hover { transform: translateY(-1px); }
+  .pool-item:hover { transform: translateY(-2px); }
 }
 /* Tint the pool red while "加入敌方" is armed. */
-.pool.side-enemy .pool-item:hover { border-color: var(--red); box-shadow: 0 0 16px -6px var(--red); }
+.pool.side-enemy .pool-item:hover {
+  border-color: var(--red);
+  box-shadow: 0 0 0 1px rgba(255, 112, 133, .25), 0 10px 22px -12px rgba(255, 112, 133, .65);
+}
 /* Tint amber while "ban位" is armed, so the tap target is never ambiguous. */
 .pool.side-ban .pool-item:hover {
-  border-color: var(--yellow); background: rgba(255, 207, 92, .1);
-  box-shadow: 0 0 16px -6px var(--yellow);
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 1px rgba(245, 192, 78, .25), 0 10px 22px -12px rgba(245, 192, 78, .65);
 }
 
-/* Long-press drives drag on touch, so suppress the OS callout/selection that
-   iOS and Android would otherwise show. `touch-action: manipulation` keeps
-   normal scrolling while removing the double-tap zoom delay. */
+/* Long-press drives drag on touch, so suppress the OS callout/selection. */
 .pool-item, .slot {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
 }
-/* `cover` crops the 16:9 hero art to a centred square instead of squashing it.
-   If the source happens to be square already this is a no-op. */
-.pool-item img {
-  width: 100%; height: 100%;
-  object-fit: cover; object-position: center;
-  border-radius: 2px; display: block;
-}
-/* Assigned heroes stay in the pool as the "tap to take back" target, so they
-   must remain clearly visible and obviously clickable rather than ghosted out. */
+
+/* Assigned heroes stay visible as the "tap to take back" target. A tiny dot
+   tells you at a glance WHICH bucket holds them (green our / red enemy /
+   amber ban) — greyed tiles alone all looked alike. */
 .pool-item.used {
-  opacity: .5;
+  opacity: .46;
   border-style: dashed;
   filter: grayscale(.55);
 }
-.pool-item.used:hover { opacity: .95; filter: none; border-color: var(--yellow); box-shadow: 0 0 16px -6px var(--yellow); }
+.pool-item.used::after {
+  content: "";
+  position: absolute; top: 4px; right: 4px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--muted);
+  box-shadow: 0 0 0 2px rgba(7, 10, 17, .92);
+}
+.pool-item.used-our::after { background: var(--green); }
+.pool-item.used-enemy::after { background: var(--red); }
+.pool-item.used-ban::after { background: var(--yellow); }
+.pool-item.used:hover, .pool-item.used:focus-visible {
+  opacity: 1; filter: none;
+  border-style: solid; border-color: var(--yellow);
+  box-shadow: 0 0 0 1px rgba(245, 192, 78, .3), 0 10px 22px -12px rgba(245, 192, 78, .55);
+}
+
+/* Keyboard cursor: the tile the arrow keys are on. */
+.pool-item.cursor {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(108, 182, 255, .14);
+}
+.pool-item.cursor.used {
+  outline-color: var(--yellow); border-color: var(--yellow); box-shadow: none;
+}
+
+/* ---------- recommendation cards ---------- */
+/* Area grid keeps the DOM order (rank, img, main, score, ban, info) while
+   stacking score over 不想玩他 in a right-hand column and ⓘ at the far edge. */
+.rec {
+  display: grid;
+  grid-template-columns: auto 46px minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "rank img main score info"
+    "rank img main ban   info";
+  align-items: center;
+  column-gap: 10px; row-gap: 5px;
+  padding: 9px 10px;
+  background: linear-gradient(180deg, rgba(23, 33, 52, .62), rgba(12, 18, 30, .78));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer; text-align: left; width: 100%; color: inherit;
+  font-family: inherit; font-size: 14px;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+.rec:hover, .rec:focus-visible {
+  border-color: rgba(108, 182, 255, .5);
+  background: linear-gradient(180deg, rgba(29, 42, 66, .72), rgba(13, 20, 33, .82));
+  box-shadow: 0 0 0 1px rgba(108, 182, 255, .22), 0 16px 32px -20px rgba(0, 0, 0, .9),
+    0 0 26px -16px rgba(108, 182, 255, .7);
+  outline: none;
+}
+.rec:nth-child(1) {
+  background: linear-gradient(180deg, rgba(34, 48, 76, .78), rgba(13, 20, 34, .86));
+  border-color: rgba(108, 182, 255, .3);
+}
+/* Top-3 rank numerals in gold / silver / bronze. */
+.rec:nth-child(1) .rank { color: var(--gold); }
+.rec:nth-child(2) .rank { color: #c9d5e6; }
+.rec:nth-child(3) .rank { color: #e0a06a; }
+
+.rank {
+  grid-area: rank; justify-self: end;
+  min-width: 22px; text-align: right;
+  font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+  font-size: 11px; letter-spacing: -.02em; color: var(--dim);
+}
+.rec > img {
+  grid-area: img;
+  width: 46px; height: 46px;
+  object-fit: cover; border-radius: 10px;
+  border: 1px solid rgba(148, 180, 230, .18);
+  background: rgba(4, 8, 14, .5);
+}
+.rec-main { grid-area: main; min-width: 0; }
+.rec-name {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 14.5px; font-weight: 600; line-height: 1.3; color: var(--text);
+}
+.rec-sub {
+  font-size: 11.5px; line-height: 1.5; color: var(--muted);
+  margin-top: 2px; overflow-wrap: anywhere;
+}
+.bar {
+  height: 4px; border-radius: 99px; background: rgba(255, 255, 255, .07);
+  margin-top: 6px; overflow: hidden;
+}
+.bar > i {
+  display: block; height: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent-deep), var(--accent-2));
+  box-shadow: 0 0 8px rgba(108, 182, 255, .55);
+}
+.rec-score {
+  grid-area: score; justify-self: end;
+  font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+  font-size: 15px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2;
+  color: #f2f7ff;
+  white-space: nowrap;
+}
+/* "不想玩他" — quiet until hovered: it sits on every row. */
+.rec-ban {
+  grid-area: ban; justify-self: end;
+  background: transparent; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 7px;
+  padding: 2px 6px; font-size: 10.5px; line-height: 1.45;
+  cursor: pointer; font-family: inherit; white-space: nowrap;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.rec-ban:hover, .rec-ban:focus-visible {
+  color: var(--red); border-color: rgba(255, 112, 133, .7);
+  background: rgba(255, 112, 133, .12); outline: none;
+}
+/* The evidence sheet lives behind this, since clicking the card selects. */
+.rec-info {
+  grid-area: info; align-self: center;
+  display: grid; place-items: center;
+  width: 28px; height: 28px; padding: 0;
+  background: transparent; border: 1px solid transparent; border-radius: var(--rad-sm);
+  color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer;
+  font-family: inherit;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.rec-info:hover, .rec-info:focus-visible {
+  color: var(--accent); border-color: var(--line);
+  background: rgba(108, 182, 255, .1); outline: none;
+}
+
+/* ---------- tags ---------- */
+.tag {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10px; line-height: 1.5; font-weight: 500;
+  padding: 1px 6px; border-radius: 999px;
+  border: 1px solid currentColor;
+  background: rgba(255, 255, 255, .03);
+  white-space: nowrap; vertical-align: middle;
+}
+.t-high { color: var(--green); }
+.t-medium { color: var(--yellow); }
+.t-low { color: var(--red); }
+
+/* Counter verdicts — three visually distinct bands. */
+.t-strong { color: var(--green); background: rgba(61, 220, 151, .13); border-color: rgba(61, 220, 151, .32); }
+.t-mild { color: var(--yellow); background: rgba(245, 192, 78, .13); border-color: rgba(245, 192, 78, .32); }
+.t-weak { color: var(--red); background: rgba(255, 112, 133, .13); border-color: rgba(255, 112, 133, .32); }
+.t-unknown { color: var(--dim); border-color: var(--line); }
+
+.empty-note { color: var(--muted); font-size: 12.5px; padding: 8px 0; }
+.recs > .empty-note {
+  text-align: center; padding: 22px 10px; line-height: 1.7;
+  border: 1px dashed var(--line); border-radius: 12px;
+  background: rgba(4, 8, 14, .22);
+}
+
+/* ---------- ban list ---------- */
+/* Uncapped, so no fixed slots: icons wrap. Amber accent = same colour as the
+   "ban位" toggle that creates them. */
+.ban-panel {
+  position: relative;
+  padding: 10px 14px 12px;
+  border-color: rgba(245, 192, 78, .2);
+  background:
+    linear-gradient(180deg, rgba(52, 40, 16, .22), transparent 55%),
+    var(--card-bg);
+}
+.ban-panel h3 { color: var(--text); margin-bottom: 6px; }
+.ban-panel h3::before { background: var(--yellow); box-shadow: 0 0 10px rgba(245, 192, 78, .4); }
+.ban-panel h3 span {
+  font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+  font-size: 19px; font-weight: 700; line-height: 1; color: var(--yellow);
+  margin-left: 2px;
+}
+.ban-panel h3 small {
+  color: var(--muted); font-weight: 400; font-size: 11.5px;
+  margin-left: 4px; letter-spacing: 0;
+}
+.ban-panel .slot { width: 44px; height: 44px; border-color: rgba(245, 192, 78, .28); }
+.ban-panel .slot:not(.empty):hover, .ban-panel .slot:not(.empty):focus-visible {
+  border-color: var(--red);
+  box-shadow: 0 0 0 1px rgba(255, 112, 133, .32), 0 8px 22px -12px rgba(255, 112, 133, .7);
+}
+.ban-panel .slots { min-height: 0; }
+#banSlots.empty-note { padding: 0; }
+.ban-empty { display: block; color: var(--dim); font-size: 12px; padding: 2px 0 4px; }
 
 /* ---------- detail sheet ---------- */
 .sheet {
   position: fixed; inset: 0; z-index: 60;
-  background: rgba(2, 4, 7, .8);
-  backdrop-filter: blur(3px);
   display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(2, 5, 10, .68);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
-@media (min-width: 720px) { .sheet { align-items: center; } }
+@media (min-width: 720px) { .sheet { align-items: center; padding: 24px; } }
+
 .sheet-inner {
-  background: linear-gradient(180deg, #0f1823, var(--panel));
-  border: 1px solid var(--border-hi);
-  border-top: 2px solid var(--cyan);
-  border-radius: var(--rad) var(--rad) 0 0;
-  width: 100%; max-width: 620px;
-  max-height: 82vh; overflow-y: auto; padding: 16px;
-  padding-bottom: calc(16px + env(safe-area-inset-bottom));
   position: relative;
-  box-shadow: 0 -8px 40px rgba(0, 0, 0, .7);
+  width: 100%; max-width: 680px;
+  max-height: 86vh; overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px 18px calc(20px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #131c2e, #0b111d 60%);
+  border: 1px solid var(--line-2); border-bottom: 0;
+  border-radius: var(--rad-xl) var(--rad-xl) 0 0;
+  box-shadow: 0 -24px 64px rgba(0, 0, 0, .72), inset 0 1px 0 rgba(255, 255, 255, .06);
+  animation: sheetIn .22s ease both;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 180, 230, .3) transparent;
 }
-@media (min-width: 720px) { .sheet-inner { border-radius: var(--rad); } }
+@media (min-width: 720px) {
+  .sheet-inner {
+    border-bottom: 1px solid var(--line-2);
+    border-radius: var(--rad-xl);
+    padding-bottom: 20px;
+  }
+}
+/* Bottom-sheet grab handle (touch); hidden on desktop. */
+.sheet-inner::before {
+  content: "";
+  position: sticky; top: 0; display: block;
+  width: 38px; height: 4px; margin: -14px auto 12px;
+  border-radius: 99px; background: rgba(148, 180, 230, .3);
+}
+@media (min-width: 720px) {
+  .sheet-inner::before { display: none; }
+}
+@keyframes sheetIn { from { opacity: 0; transform: translateY(14px); } }
+
 .sheet-close {
-  position: absolute; top: 10px; right: 12px;
-  background: none; border: none; color: var(--muted);
-  font-size: 24px; cursor: pointer; line-height: 1;
-  transition: color .15s;
+  position: absolute; top: 12px; right: 12px; z-index: 2;
+  width: 32px; height: 32px; display: grid; place-items: center;
+  padding: 0; border-radius: 50%;
+  background: rgba(255, 255, 255, .045); border: 1px solid var(--line);
+  color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer;
+  transition: color .15s, background .15s, border-color .15s;
 }
-.sheet-close:hover { color: var(--red); }
-.detail-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.sheet-close:hover {
+  color: #fff; background: rgba(255, 255, 255, .1); border-color: var(--line-3);
+}
+
+.detail-head { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding-right: 36px; }
 .detail-head img {
-  width: 56px; height: 56px; border-radius: 2px;
-  border: 1px solid var(--border-hi);
+  width: 58px; height: 58px; flex: 0 0 auto;
+  border-radius: var(--rad-lg);
+  border: 1px solid rgba(148, 180, 230, .25);
+  box-shadow: 0 8px 20px -12px rgba(0, 0, 0, .9);
 }
-.detail-head h3 { margin: 0; font-size: 18px; letter-spacing: .02em; }
-.detail-head p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.detail-head h3 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: .01em; }
+.detail-head p { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
 
 .score-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px;
 }
 .score-cell {
-  background: var(--panel-2); border: 1px solid var(--border);
-  border-radius: var(--rad); padding: 9px; text-align: center;
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 8px; text-align: center;
 }
 .score-cell .k {
-  font-size: 10px; color: var(--muted);
-  font-family: var(--font-mono); letter-spacing: .08em; text-transform: uppercase;
+  font-size: 10px; color: var(--dim);
+  font-family: var(--font-mono); letter-spacing: .06em;
 }
 .score-cell .v {
-  font-size: 18px; font-weight: 700;
+  margin-top: 3px;
+  font-size: 19px; font-weight: 700; color: var(--text);
   font-family: var(--font-mono); font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 14px rgba(47, 240, 255, .3);
 }
 
-table.mu { width: 100%; border-collapse: collapse; font-size: 13px; }
-table.mu th {
-  text-align: left; color: var(--muted); font-weight: 500;
-  font-size: 10px; padding: 6px 4px; border-bottom: 1px solid var(--border);
-  font-family: var(--font-mono); letter-spacing: .1em; text-transform: uppercase;
+.mu-title {
+  display: flex; align-items: center; gap: 6px;
+  margin: 16px 0 6px;
+  font-size: 12.5px; font-weight: 700; color: var(--text-2); letter-spacing: .02em;
 }
-table.mu td { padding: 6px 4px; border-bottom: 1px solid #16212d; }
-table.mu tr:last-child td { border-bottom: none; }
+.mu-title::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 8px rgba(108, 182, 255, .7);
+}
+table.mu { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
+table.mu th {
+  text-align: left; color: var(--dim); font-weight: 500;
+  font-size: 10.5px; padding: 6px; border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono); letter-spacing: .04em; white-space: nowrap;
+}
+table.mu td {
+  padding: 7px 6px; border-bottom: 1px solid rgba(148, 180, 230, .08);
+  vertical-align: middle;
+}
+table.mu tbody tr:last-child td { border-bottom: none; }
+table.mu tbody tr:hover td { background: rgba(255, 255, 255, .022); }
 table.mu td.num {
   text-align: right; font-variant-numeric: tabular-nums;
-  font-family: var(--font-mono);
+  font-family: var(--font-mono); white-space: nowrap; color: var(--text-2);
 }
-table.mu .who { display: flex; align-items: center; gap: 6px; }
-table.mu .who img { width: 22px; height: 22px; border-radius: 2px; }
+table.mu .who { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+table.mu .who img {
+  width: 24px; height: 24px; border-radius: 6px;
+  border: 1px solid rgba(148, 180, 230, .16);
+}
 
 .note {
-  margin-top: 14px; padding: 10px; font-size: 12px; line-height: 1.6;
-  color: var(--muted); background: var(--panel-2);
-  border-left: 3px solid var(--yellow); border-radius: var(--rad);
+  margin-top: 14px; padding: 10px 12px;
+  font-size: 12px; line-height: 1.65; color: var(--muted);
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--yellow);
+  border-radius: var(--rad);
 }
+.note b { color: var(--text-2); }
 
-/* ---------- data-source switcher (bottom-right) ---------- */
+/* ---------- data-source dock (bottom centre) ---------- */
 .source-fab {
   position: fixed;
-  right: 12px;
+  left: 50%; transform: translateX(-50%);
   bottom: calc(12px + env(safe-area-inset-bottom));
   z-index: 40;
-  display: flex;
-  background: rgba(9, 13, 20, .97);
-  border: 1px solid var(--border-hi);
-  border-radius: var(--rad);
-  padding: 3px;
-  gap: 2px;
-  box-shadow: 0 8px 26px rgba(0, 0, 0, .65), 0 0 26px -14px var(--cyan);
-  backdrop-filter: blur(10px);
+  display: flex; align-items: center; gap: 2px;
+  padding: 4px;
+  background: rgba(11, 16, 27, .86);
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  box-shadow: 0 14px 36px -12px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .06);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
   transition: opacity .15s, border-color .15s;
+  max-width: calc(100vw - 20px);
+}
+.source-label {
+  padding: 0 6px 0 10px;
+  font-size: 10px; letter-spacing: .12em; color: var(--dim);
+  white-space: nowrap;
 }
 .source-fab button {
-  background: transparent;
-  color: var(--muted);
-  border: none;
-  border-radius: 2px;
-  padding: 7px 11px;
-  font-size: 12px;
-  font-family: var(--font-mono);
-  letter-spacing: .04em;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background .15s, color .15s;
+  background: transparent; color: var(--muted); border: none;
+  border-radius: 999px; padding: 7px 13px;
+  font-size: 12px; font-family: inherit; font-weight: 500;
+  cursor: pointer; white-space: nowrap;
+  transition: background .15s, color .15s, box-shadow .15s;
 }
-.source-fab button:hover { color: var(--text); background: rgba(47, 240, 255, .08); }
+.source-fab button:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
 .source-fab button.active {
-  background: var(--cyan);
-  color: #04121a;
-  font-weight: 700;
+  background: rgba(108, 182, 255, .16);
+  color: #d6ecff; font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(108, 182, 255, .45);
   cursor: default;
 }
 .source-fab.loading { opacity: .55; pointer-events: none; }
 .source-fab.failed {
-  border-color: var(--red);
+  border-color: rgba(255, 112, 133, .7);
   animation: shake .3s ease-in-out 2;
-}
-@media (max-width: 420px) {
-  .source-fab button { padding: 7px 9px; font-size: 11px; }
-  /* The card now carries rank + portrait + text + score + 不想玩他 + ⓘ, which is
-     a lot for a 360px phone. Tighten the gaps and the button rather than letting
-     the hero name collapse to nothing. */
-  .rec { gap: 6px; padding: 7px 8px; }
-  .rec img { width: 34px; height: 34px; }
-  .rec-ban { padding: 2px 4px; font-size: 10px; }
-  .mode-row button { padding: 8px 9px; font-size: 12px; }
-  .topbar h1 { font-size: 13px; letter-spacing: .1em; }
 }
 
 /* Explains a failed switch (e.g. the STRATZ file was never deployed). */
 .source-note {
   position: fixed;
-  right: 12px;
-  bottom: calc(58px + env(safe-area-inset-bottom));
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(64px + env(safe-area-inset-bottom));
   z-index: 41;
-  max-width: min(320px, calc(100vw - 24px));
-  background: #20121a;
-  border: 1px solid var(--red);
-  border-radius: var(--rad);
+  max-width: min(340px, calc(100vw - 28px));
+  background: #1c1219;
+  border: 1px solid rgba(255, 112, 133, .55);
+  border-radius: 12px;
   padding: 10px 12px;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 12.5px; line-height: 1.55;
   color: var(--text);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .6), 0 0 26px -12px var(--red);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .65), 0 0 26px -14px rgba(255, 112, 133, .6);
   cursor: pointer;
+  animation: fadeUp .2s ease both;
 }
-
-/* Leave room so the switcher never covers the last row of the hero pool. */
-main { padding-bottom: 64px; }
-
-/* ---------- ban list ---------- */
-/* Uncapped, so it has no fixed slots: the icons just wrap. Muted red so it
-   reads as "out of play" rather than as a third team. */
-.ban-panel {
-  border-color: rgba(255, 92, 122, .35);
-  background: linear-gradient(180deg, rgba(32, 18, 26, .7), rgba(9, 13, 20, .92));
-}
-.ban-panel::before {
-  background:
-    linear-gradient(var(--red), var(--red)) 0 0 / 11px 1px no-repeat,
-    linear-gradient(var(--red), var(--red)) 0 0 / 1px 11px no-repeat,
-    linear-gradient(var(--red), var(--red)) 100% 0 / 11px 1px no-repeat,
-    linear-gradient(var(--red), var(--red)) 100% 0 / 1px 11px no-repeat;
-  opacity: .45;
-}
-.ban-panel h3 { color: var(--red); }
-.ban-panel h3 span { color: var(--text); font-variant-numeric: tabular-nums; }
-.ban-panel h3 small {
-  color: var(--muted); font-weight: 400; font-size: 11px; margin-left: 4px;
-  letter-spacing: 0; text-transform: none; font-family: var(--font-ui);
-}
-.ban-panel .slot { border-color: rgba(255, 92, 122, .3); }
-.ban-panel .slot:hover, .ban-panel .slot:focus-visible {
-  border-color: var(--red); background: rgba(255, 92, 122, .14);
-}
-.ban-panel.active-target { border-color: var(--red); }
-.ban-empty { color: var(--muted); font-size: 12px; }
 
 /* ---------- drag & drop ---------- */
 
 /* An <img> is natively draggable, and a native image drag CANCELS the pointer
    event stream — this drag-and-drop is pointer-based, so a gesture beginning on
-   a portrait never completes. Hero-pool tiles are icon-only, which is exactly
-   why the pool could not be dragged at all while a recommendation card could be
-   dragged by its name. JS sets draggable="false" on every portrait; this is the
-   backstop for anything that slips through. */
+   a portrait never completes. JS sets draggable="false" on every portrait; this
+   is the backstop for anything that slips through. */
 img {
   -webkit-user-drag: none;
   user-drag: none;
@@ -764,22 +989,24 @@ body.dragging .pool-item,
 body.dragging .slot { cursor: grabbing; }
 
 /* While a drag is in flight, mark EVERY panel that accepts a drop. The
-   destination is wherever the hero is released, not the armed button, and this
-   makes that visible instead of leaving the user to guess. */
+   destination is wherever the hero is released, not the armed button. */
 body.drag-active [data-drop="our"],
 body.drag-active [data-drop="enemy"],
 body.drag-active [data-drop="ban"] {
-  border-color: var(--border-hi);
+  border-color: var(--line-3);
   border-style: dashed;
 }
 body.drag-active [data-drop="our"].drop-hover {
-  border-color: var(--green); border-style: solid; box-shadow: 0 0 26px -10px var(--green);
+  border-color: var(--green); border-style: solid;
+  box-shadow: 0 0 28px -10px rgba(61, 220, 151, .9);
 }
 body.drag-active [data-drop="enemy"].drop-hover {
-  border-color: var(--red); border-style: solid; box-shadow: 0 0 26px -10px var(--red);
+  border-color: var(--red); border-style: solid;
+  box-shadow: 0 0 28px -10px rgba(255, 112, 133, .9);
 }
 body.drag-active [data-drop="ban"].drop-hover {
-  border-color: var(--yellow); border-style: solid; box-shadow: 0 0 26px -10px var(--yellow);
+  border-color: var(--yellow); border-style: solid;
+  box-shadow: 0 0 28px -10px rgba(245, 192, 78, .9);
 }
 /* Follows the pointer. pointer-events:none is essential — otherwise
    elementFromPoint() would hit the ghost instead of the drop zone. */
@@ -788,18 +1015,71 @@ body.drag-active [data-drop="ban"].drop-hover {
   transform: translate(-50%, -50%);
   pointer-events: none;
   display: flex; align-items: center; gap: 7px;
-  padding: 6px 10px;
-  background: var(--panel-2);
-  border: 1px solid var(--cyan);
-  border-radius: var(--rad);
-  font-size: 13px; font-weight: 600;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, .65), 0 0 22px -8px var(--cyan);
+  padding: 6px 11px 6px 7px;
+  background: rgba(13, 20, 34, .95);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  font-size: 13px; font-weight: 600; color: var(--text);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .7), 0 0 24px -8px rgba(108, 182, 255, .8);
   opacity: .96;
 }
-.drag-ghost img { width: 26px; height: 26px; border-radius: 2px; }
+.drag-ghost img { width: 26px; height: 26px; border-radius: 50%; }
+
+/* ---------- responsive touch-ups ---------- */
+@media (max-width: 700px) {
+  .controls {
+    grid-template-columns: 1fr;
+    grid-template-areas: "modes" "hint" "actions";
+  }
+  .mode-row { width: 100%; }
+  .mode-row button { flex: 1; padding: 8px 8px; }
+  .weight-row { justify-content: space-between; }
+  .weight-row label.min-games { flex: 1 1 auto; justify-content: space-between; }
+  .weight-row select { flex: 1; margin-left: 8px; }
+}
+@media (max-width: 600px) {
+  /* 16px form controls: iOS Safari zooms the page on focus below 16px. */
+  select, input[type=search], .pool-head input[type=search] { font-size: 16px; }
+  .pool-head input[type=search] { flex: 1 1 100%; height: 42px; }
+  .side-toggle { flex: 1 1 100%; }
+  .side-toggle button { flex: 1; padding: 8px 6px; }
+  .pool { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
+}
+@media (max-width: 420px) {
+  main { padding: 12px 12px 104px; gap: 12px; }
+  .topbar h1 { font-size: 15.5px; }
+  .topbar-actions { gap: 6px; }
+  .rec {
+    grid-template-columns: auto 40px minmax(0, 1fr) auto auto;
+    column-gap: 7px;
+    padding: 8px 9px;
+  }
+  .rec > img { width: 40px; height: 40px; border-radius: 9px; }
+  .rank { min-width: 18px; font-size: 10px; }
+  .rec-info { width: 24px; height: 24px; }
+  .rec-sub { font-size: 11px; }
+  .rec-score { font-size: 14px; }
+  .rec-ban { padding: 2px 4px; font-size: 10px; }
+  .team, .panel, .ban-panel { padding-left: 12px; padding-right: 12px; }
+  .slot { width: 48px; height: 48px; }
+  .ban-panel .slot { width: 42px; height: 42px; }
+  .source-label { display: none; }
+  .source-fab button { padding: 7px 12px; }
+  .sheet-inner { padding: 20px 14px calc(18px + env(safe-area-inset-bottom)); }
+  .detail-head h3 { font-size: 18px; }
+  table.mu { font-size: 12px; }
+  table.mu td { padding: 6px 4px; }
+  table.mu th { padding: 6px 4px; }
+  .score-grid { gap: 6px; }
+}
+@media (max-width: 350px) {
+  .topbar h1 { font-size: 14px; }
+  .star-label { display: none; }
+  .slot { width: 44px; height: 44px; }
+  .source-fab button { padding: 7px 9px; font-size: 11.5px; }
+}
 
 /* ---------- 减少动态效果 ---------- */
-/* 老式 CRT 的味道有一半来自「会动」，但对前庭敏感的用户要能一键关掉。 */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .001ms !important;

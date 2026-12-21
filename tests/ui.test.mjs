@@ -1463,6 +1463,20 @@ test('a used pool tile stays visible and advertises the take-back', async () => 
   assert.match(tile.title, /取回/, `tooltip should say take back, got "${tile.title}"`);
 });
 
+test('a used pool tile carries which bucket holds it (dot colour)', async () => {
+  await resetDraft();
+  clickToggle('enemy');
+  tapPoolItem(7);
+  assert.ok(poolItem(7)._classes.has('used-enemy'), 'enemy pick is marked enemy');
+  clickToggle('our');
+  tapPoolItem(8);
+  assert.ok(poolItem(8)._classes.has('used-our'), 'our pick is marked our');
+  clickToggle('ban');
+  tapPoolItem(9);
+  assert.ok(poolItem(9)._classes.has('used-ban'), 'ban is marked ban');
+  assert.ok(!poolItem(9)._classes.has('used-enemy'), 'ban is not mislabelled');
+});
+
 test('REGRESSION: with "加入敌方" armed, a tap adds to the ENEMY team', async () => {
   await resetDraft();
   clickToggle('enemy');

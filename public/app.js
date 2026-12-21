@@ -295,6 +295,7 @@ async function boot() {
   try {
     state.data = await loadSource(state.source);
   } catch (err) {
+    $('#loading').classList.add('error');
     $('#loading').innerHTML =
       `数据加载失败：${err.message}<br><br>` +
       `请先运行 <code>npm run fetch</code> 生成 public/data/data.json`;
@@ -707,6 +708,10 @@ function renderPool() {
   el.innerHTML = '';
 
   const used = usedHeroes(teams());
+  // Colour-coded "which bucket holds this hero" dot, so greyed tiles stay
+  // distinguishable at a glance (green our / red enemy / amber ban).
+  const usedSide = (id) =>
+    state.our.includes(id) ? 'our' : state.enemy.includes(id) ? 'enemy' : 'ban';
   // Matches English, the internal npc_ name, the official Chinese name and
   // community nicknames — see src/heroNames.mjs.
   const list = state.data.heroes.filter((h) => heroMatchesQuery(h, q));
@@ -723,7 +728,7 @@ function renderPool() {
     const btn = document.createElement('button');
     btn.type = 'button';
     const isUsed = used.has(h.id);
-    btn.className = 'pool-item' + (isUsed ? ' used' : '');
+    btn.className = 'pool-item' + (isUsed ? ` used used-${usedSide(h.id)}` : '');
     if (index === state.cursor) btn.classList.add('cursor');
     btn.dataset.hero = String(h.id);
     // The tile doubles as a toggle, so the tooltip says what this tap will do.
@@ -1176,7 +1181,7 @@ function openDetail(heroId) {
       })
       .join('');
     const head = verdict ? '克制程度' : '数据可信度';
-    return `<h4 style="margin:14px 0 6px;font-size:13px">${title}</h4>
+    return `<h4 class="mu-title">${title}</h4>
       <table class="mu">
         <thead><tr><th>英雄</th><th style="text-align:right">胜率</th>
         <th style="text-align:right">场次</th><th style="text-align:right">${head}</th></tr></thead>
