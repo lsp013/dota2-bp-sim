@@ -1,11 +1,15 @@
 /* ==========================================================================
    Dota 2 BP 模拟器 — 视觉层
    --------------------------------------------------------------------------
-   风格：Apple-inspired Light（浅色、克制、系统感）
-     · #f5f5f7 浅灰底 + 白色圆角卡片，细发丝描边与极轻投影
-     · 主交互用石墨黑，语义色（我方绿、敌方红、ban 琥珀、克制绿/橙/红）
+   风格：Apple-inspired，暗色（默认）+ 亮色双主题
+     · 默认暗色：纯黑底 + #1c1c1e 圆角卡片，细发丝描边与极轻投影
+     · 亮色：稍微压暗的浅灰底（#e9e9ee）+ 灰白卡片，避免刺眼
+     · 主交互用中性色，语义色（我方绿、敌方红、ban 琥珀、克制绿/橙/红）
        只做信息编码，不再用蓝紫渐变和彩色光晕铺满页面
      · 系统字体栈：SF Pro / PingFang SC / Segoe UI，零外部请求
+
+   主题切换由 <html data-theme="dark|light"> 驱动；所有表面/文字/描边/
+   阴影都走下面的 CSS 变量，不要在规则里写死浅色或深色值。
 
    两条自我约束：
    1. 不引外部字体。fonts.googleapis.com 在中国大陆基本连不上，且违背
@@ -15,48 +19,78 @@
    ========================================================================== */
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  --bg: #f5f5f7;
-  --bg-deep: #ececef;
+  --bg: #000000;
+  --bg-deep: #0b0b0d;
+  --body-glow: rgba(255, 255, 255, .06);
 
-  /* 表面由浅到深 */
-  --panel: #ffffff;
-  --panel-2: #f5f5f7;
-  --panel-3: #e8e8ed;
+  /* 表面由深到浅（暗色） */
+  --panel: #1c1c1e;
+  --panel-2: #2c2c2e;
+  --panel-3: #3a3a3c;
 
-  --line: rgba(0, 0, 0, .08);
-  --line-2: rgba(0, 0, 0, .12);
-  --line-3: rgba(0, 0, 0, .22);
+  --line: rgba(255, 255, 255, .10);
+  --line-2: rgba(255, 255, 255, .16);
+  --line-3: rgba(255, 255, 255, .32);
+  --hairline: rgba(255, 255, 255, .08);
+  --hairline-2: rgba(255, 255, 255, .06);
 
-  --text: #1d1d1f;
-  --text-2: #424245;
-  --muted: #6e6e73;
-  --dim: #86868b;
+  --text: #f5f5f7;
+  --text-2: #d1d1d6;
+  --muted: #98989d;
+  --dim: #6e6e73;
 
-  /* 主交互色：石墨黑（Apple 的中性按钮/选中态） */
-  --accent: #1d1d1f;
-  --accent-2: #3a3a3c;
-  --accent-deep: #000000;
-  --violet: #5e5ce6;
-  --gold: #c79a2e;
-  --focus: #0071e3;
+  /* 主交互色：亮色（暗色下按钮/选中态用浅色） */
+  --accent: #f5f5f7;
+  --accent-2: #d1d1d6;
+  --accent-deep: #ffffff;
+  --on-accent: #000000;
+  --violet: #bf5af2;
+  --gold: #ffd60a;
+  --focus: #0a84ff;
+  --focus-ring: rgba(10, 132, 255, .20);
 
   /* 语义色（数据含义，勿随意替换） */
-  --green: #248a3d;
-  --yellow: #b25000;
-  --red: #d70015;
-  --green-bright: #34c759;
+  --green: #30d158;
+  --yellow: #ff9f0a;
+  --red: #ff453a;
+  --green-bright: #30d158;
   --yellow-bright: #ff9f0a;
-  --red-bright: #ff3b30;
+  --red-bright: #ff453a;
 
   --rad-sm: 10px;
   --rad: 14px;
   --rad-lg: 18px;
   --rad-xl: 22px;
 
-  --card-bg: #ffffff;
-  --card-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 12px 32px -24px rgba(0, 0, 0, .28);
+  --card-bg: #1c1c1e;
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, .50), 0 12px 32px -24px rgba(0, 0, 0, .80);
+  --rec-bg: #1c1c1e;
+  --rec-hover-bg: #2c2c2e;
+  --btn-bg: #2c2c2e;
+  --empty-bg: rgba(255, 255, 255, .03);
+  --track: #3a3a3c;
+  --seg-bg: #2c2c2e;
+  --seg-active: #636366;
+  --seg-text: #d1d1d6;
+  --seg-active-text: #ffffff;
+  --pill-bg: rgba(44, 44, 46, .86);
+  --topbar-bg: rgba(0, 0, 0, .72);
+  --meta-bg: #1c1c1e;
+  --sheet-bg: #1c1c1e;
+  --fab-bg: rgba(28, 28, 30, .88);
+  --ghost-bg: rgba(28, 28, 30, .96);
+  --overlay: rgba(0, 0, 0, .55);
+  --selection: rgba(255, 255, 255, .20);
+  --scrollbar: rgba(255, 255, 255, .24);
+  --scrollbar-hover: rgba(255, 255, 255, .40);
+  --hover-tint: rgba(255, 255, 255, .06);
+  --dot-ring: #1c1c1e;
+  --loading-ring: rgba(255, 255, 255, .15);
+  --gold-rank: #ffd60a;
+  --silver-rank: #c7c7cc;
+  --bronze-rank: #e08e45;
 
   --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
     "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Segoe UI",
@@ -65,6 +99,74 @@
 
   /* 桌面端内容列宽 1160px；顶栏/信息条的左右内边距与之对齐 */
   --page: 1160px;
+}
+
+/* 亮色：比原来的纯白/近白整体压暗一档，避免大面积刺眼。 */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #e9e9ee;
+  --bg-deep: #dedee4;
+  --body-glow: #f4f4f6;
+
+  --panel: #f6f6f8;
+  --panel-2: #ededf0;
+  --panel-3: #e1e1e6;
+
+  --line: rgba(0, 0, 0, .09);
+  --line-2: rgba(0, 0, 0, .14);
+  --line-3: rgba(0, 0, 0, .26);
+  --hairline: rgba(0, 0, 0, .08);
+  --hairline-2: rgba(0, 0, 0, .06);
+
+  --text: #1d1d1f;
+  --text-2: #424245;
+  --muted: #5f5f64;
+  --dim: #7a7a80;
+
+  --accent: #1d1d1f;
+  --accent-2: #3a3a3c;
+  --accent-deep: #000000;
+  --on-accent: #ffffff;
+  --violet: #5e5ce6;
+  --gold: #c79a2e;
+  --focus: #0071e3;
+  --focus-ring: rgba(0, 0, 0, .08);
+
+  --green: #1f7a36;
+  --yellow: #a84a00;
+  --red: #c40012;
+  --green-bright: #34c759;
+  --yellow-bright: #ff9f0a;
+  --red-bright: #ff3b30;
+
+  --card-bg: #f6f6f8;
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 12px 32px -24px rgba(0, 0, 0, .25);
+  --rec-bg: #f6f6f8;
+  --rec-hover-bg: #efeff2;
+  --btn-bg: #f6f6f8;
+  --empty-bg: #efeff2;
+  --track: #dedee4;
+  --seg-bg: #e1e1e6;
+  --seg-active: #f6f6f8;
+  --seg-text: #5f5f64;
+  --seg-active-text: #1d1d1f;
+  --pill-bg: rgba(246, 246, 248, .82);
+  --topbar-bg: rgba(233, 233, 238, .82);
+  --meta-bg: #f6f6f8;
+  --sheet-bg: #f6f6f8;
+  --fab-bg: rgba(246, 246, 248, .90);
+  --ghost-bg: rgba(246, 246, 248, .96);
+  --overlay: rgba(0, 0, 0, .32);
+  --selection: rgba(0, 0, 0, .12);
+  --scrollbar: rgba(0, 0, 0, .18);
+  --scrollbar-hover: rgba(0, 0, 0, .34);
+  --hover-tint: rgba(0, 0, 0, .04);
+  --dot-ring: #f6f6f8;
+  --loading-ring: rgba(0, 0, 0, .10);
+  --gold-rank: #b8860b;
+  --silver-rank: #8e8e93;
+  --bronze-rank: #b87333;
 }
 
 * { box-sizing: border-box; }
@@ -79,7 +181,7 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   background:
-    radial-gradient(1200px 600px at 50% -10%, #ffffff 0%, transparent 60%),
+    radial-gradient(1200px 600px at 50% -10%, var(--body-glow) 0%, transparent 60%),
     var(--bg);
   background-attachment: fixed;
   color: var(--text);
@@ -90,7 +192,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-::selection { background: rgba(0, 0, 0, .12); color: var(--text); }
+::selection { background: var(--selection); color: var(--text); }
 
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
@@ -103,7 +205,7 @@ body {
   padding-bottom: 10px;
   padding-left: max(16px, calc((100% - var(--page)) / 2 + 16px));
   padding-right: max(16px, calc((100% - var(--page)) / 2 + 16px));
-  background: rgba(245, 245, 247, .78);
+  background: var(--topbar-bg);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   backdrop-filter: blur(20px) saturate(180%);
   border-bottom: 1px solid var(--line);
@@ -131,7 +233,7 @@ body {
 .star-btn {
   display: inline-flex; align-items: center; gap: 5px;
   height: 34px; padding: 0 12px;
-  background: rgba(255, 255, 255, .72);
+  background: var(--pill-bg);
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--text-2);
@@ -140,16 +242,23 @@ body {
   transition: border-color .15s, color .15s, background .15s, box-shadow .15s;
 }
 .meta-btn:hover {
-  border-color: var(--line-3); color: var(--text); background: #fff;
+  border-color: var(--line-3); color: var(--text); background: var(--panel);
 }
 .meta-btn:active { background: var(--panel-3); }
+
+/* Theme toggle: icon-only, shows the theme it will switch TO. */
+.theme-btn { width: 34px; padding: 0; justify-content: center; }
+.theme-btn svg { width: 16px; height: 16px; display: block; }
+.theme-btn .theme-icon-moon { display: none; }
+:root[data-theme="light"] .theme-btn .theme-icon-sun { display: none; }
+:root[data-theme="light"] .theme-btn .theme-icon-moon { display: block; }
 
 /* GitHub star link. Cannot star on the user's behalf — a static site has no
    OAuth — so it opens the repo, where the real Star button lives. */
 .star-btn { text-decoration: none; }
 .star-btn:hover, .star-btn:focus-visible {
   border-color: rgba(255, 159, 10, .55); color: var(--text);
-  background: #fff;
+  background: var(--panel);
   box-shadow: 0 4px 12px -8px rgba(255, 159, 10, .5);
 }
 .star-btn:active { background: rgba(255, 159, 10, .08); }
@@ -163,7 +272,7 @@ body {
 .meta-panel {
   margin: 0;
   padding: 12px max(16px, calc((100% - var(--page)) / 2 + 16px));
-  background: #fff;
+  background: var(--meta-bg);
   border-bottom: 1px solid var(--line);
   font-size: 12.5px; color: var(--muted); line-height: 1.75;
   display: flex; flex-direction: column; gap: 2px;
@@ -186,7 +295,7 @@ body {
   content: "";
   width: 22px; height: 22px; flex: 0 0 auto;
   border-radius: 50%;
-  border: 2px solid rgba(0, 0, 0, .1);
+  border: 2px solid var(--loading-ring);
   border-top-color: var(--text);
   animation: spin .8s linear infinite;
 }
@@ -232,22 +341,22 @@ main {
   grid-area: modes;
   justify-self: start;
   display: inline-flex; gap: 2px; padding: 2px;
-  background: var(--panel-3);
+  background: var(--seg-bg);
   border-radius: 11px;
 }
 .mode-row button {
-  background: transparent; color: var(--muted); border: none;
+  background: transparent; color: var(--seg-text); border: none;
   border-radius: 9px;
   padding: 6px 15px;
   font-size: 13px; font-weight: 500; font-family: inherit;
   cursor: pointer; white-space: nowrap;
   transition: background .15s, color .15s, box-shadow .15s;
 }
-.mode-row button:hover { color: var(--text); background: rgba(0, 0, 0, .04); }
+.mode-row button:hover { color: var(--text); background: var(--hover-tint); }
 .mode-row button.active {
-  background: #fff;
-  color: var(--text); font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 1px 1px rgba(0, 0, 0, .04);
+  background: var(--seg-active);
+  color: var(--seg-active-text); font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .30), 0 1px 1px rgba(0, 0, 0, .10);
 }
 #modeHint {
   grid-area: hint;
@@ -258,10 +367,6 @@ main {
   grid-area: actions;
   display: flex; align-items: center; justify-content: flex-end;
   gap: 10px; flex-wrap: wrap;
-}
-.weight-row label.min-games {
-  display: flex; align-items: center; gap: 6px;
-  font-size: 12px; color: var(--muted); white-space: nowrap;
 }
 
 select, input[type=search] {
@@ -276,11 +381,11 @@ select { padding: 6px 8px; font-size: 13px; }
 select:hover, input[type=search]:hover { border-color: var(--line-3); }
 select:focus, input[type=search]:focus {
   border-color: var(--text); outline: none;
-  box-shadow: 0 0 0 3px rgba(0, 0, 0, .08);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .btn {
-  border: 1px solid var(--line-2); background: #fff;
+  border: 1px solid var(--line-2); background: var(--btn-bg);
   color: var(--text); border-radius: var(--rad-sm); padding: 7px 12px;
   font-size: 12.5px; font-family: inherit; cursor: pointer;
   transition: border-color .15s, color .15s, background .15s, box-shadow .15s;
@@ -340,7 +445,7 @@ select:focus, input[type=search]:focus {
   position: absolute; top: -10px; right: 12px;
   padding: 2px 9px; border-radius: 999px;
   font-size: 10.5px; font-weight: 600; line-height: 1.5; letter-spacing: .03em;
-  background: #fff; border: 1px solid currentColor;
+  background: var(--meta-bg); border: 1px solid currentColor;
   box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
   pointer-events: none; white-space: nowrap;
   z-index: 1;
@@ -407,7 +512,7 @@ select:focus, input[type=search]:focus {
 
 .slot.empty {
   flex-direction: column; gap: 1px;
-  border-style: dashed; border-color: rgba(0, 0, 0, .14);
+  border-style: dashed; border-color: var(--line-2);
   background: transparent;
   color: var(--dim);
   font-size: 9px; letter-spacing: .08em; cursor: default;
@@ -442,15 +547,15 @@ select:focus, input[type=search]:focus {
   overscroll-behavior: contain;
   padding-right: 6px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, .18) transparent;
+  scrollbar-color: var(--scrollbar) transparent;
 }
 .recs::-webkit-scrollbar, .pool::-webkit-scrollbar { width: 7px; }
 .recs::-webkit-scrollbar-track, .pool::-webkit-scrollbar-track { background: transparent; }
 .recs::-webkit-scrollbar-thumb, .pool::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, .18); border-radius: 99px;
+  background: var(--scrollbar); border-radius: 99px;
 }
 .recs::-webkit-scrollbar-thumb:hover, .pool::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, .34);
+  background: var(--scrollbar-hover);
 }
 .recs {
   display: flex; flex-direction: column; gap: 8px;
@@ -492,11 +597,11 @@ select:focus, input[type=search]:focus {
 .side-toggle {
   flex: 0 0 auto;
   display: flex; gap: 2px; padding: 2px;
-  background: var(--panel-3);
+  background: var(--seg-bg);
   border-radius: 11px;
 }
 .side-toggle button {
-  background: transparent; color: var(--muted); border: none;
+  background: transparent; color: var(--seg-text); border: none;
   border-radius: 9px;
   padding: 6px 10px;
   font-size: 12.5px; font-family: inherit; white-space: nowrap;
@@ -505,8 +610,8 @@ select:focus, input[type=search]:focus {
 }
 .side-toggle button:hover { color: var(--text); }
 .side-toggle button.active {
-  background: #fff; font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 1px 1px rgba(0, 0, 0, .04);
+  background: var(--seg-active); color: var(--seg-active-text); font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .30), 0 1px 1px rgba(0, 0, 0, .10);
 }
 .side-toggle button[data-side=our].active { color: var(--green); }
 .side-toggle button[data-side=enemy].active { color: var(--red); }
@@ -532,7 +637,7 @@ select:focus, input[type=search]:focus {
 }
 .pool-item:hover {
   border-color: var(--line-3);
-  box-shadow: 0 0 0 3px rgba(0, 0, 0, .06);
+  box-shadow: 0 0 0 3px var(--hover-tint);
 }
 /* 抬升只在真正有指针悬停的设备上做：触屏上 :hover 会「粘住」。 */
 @media (hover: hover) and (pointer: fine) {
@@ -570,7 +675,7 @@ select:focus, input[type=search]:focus {
   position: absolute; top: 4px; right: 4px;
   width: 8px; height: 8px; border-radius: 50%;
   background: var(--muted);
-  box-shadow: 0 0 0 2px #fff;
+  box-shadow: 0 0 0 2px var(--dot-ring);
 }
 .pool-item.used-our::after { background: var(--green-bright); }
 .pool-item.used-enemy::after { background: var(--red-bright); }
@@ -586,7 +691,7 @@ select:focus, input[type=search]:focus {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(0, 113, 227, .12);
+  box-shadow: 0 0 0 4px var(--focus-ring);
 }
 .pool-item.cursor.used {
   outline-color: var(--yellow); border-color: var(--yellow); box-shadow: none;
@@ -604,7 +709,7 @@ select:focus, input[type=search]:focus {
   align-items: center;
   column-gap: 10px; row-gap: 5px;
   padding: 10px 12px;
-  background: #fff;
+  background: var(--rec-bg);
   border: 1px solid var(--line);
   border-radius: var(--rad);
   cursor: pointer; text-align: left; width: 100%; color: inherit;
@@ -613,18 +718,18 @@ select:focus, input[type=search]:focus {
 }
 .rec:hover {
   border-color: var(--line-3);
-  background: #fafafa;
+  background: var(--rec-hover-bg);
   box-shadow: 0 8px 24px -18px rgba(0, 0, 0, .35);
 }
 .rec:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .rec:nth-child(1) {
-  border-color: rgba(0, 0, 0, .1);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 10px 28px -22px rgba(0, 0, 0, .35);
+  border-color: var(--line);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 10px 28px -22px rgba(0, 0, 0, .35);
 }
 /* Top-3 rank numerals in gold / silver / bronze. */
-.rec:nth-child(1) .rank { color: #b8860b; }
-.rec:nth-child(2) .rank { color: #8e8e93; }
-.rec:nth-child(3) .rank { color: #b87333; }
+.rec:nth-child(1) .rank { color: var(--gold-rank); }
+.rec:nth-child(2) .rank { color: var(--silver-rank); }
+.rec:nth-child(3) .rank { color: var(--bronze-rank); }
 
 .rank {
   grid-area: rank; justify-self: end;
@@ -636,7 +741,7 @@ select:focus, input[type=search]:focus {
   grid-area: img;
   width: 46px; height: 46px;
   object-fit: cover; border-radius: 12px;
-  border: 1px solid rgba(0, 0, 0, .08);
+  border: 1px solid var(--line);
   background: var(--panel-2);
 }
 .rec-main { grid-area: main; min-width: 0; }
@@ -649,7 +754,7 @@ select:focus, input[type=search]:focus {
   margin-top: 2px; overflow-wrap: anywhere;
 }
 .bar {
-  height: 4px; border-radius: 99px; background: #e5e5ea;
+  height: 4px; border-radius: 99px; background: var(--track);
   margin-top: 6px; overflow: hidden;
 }
 .bar > i {
@@ -666,7 +771,7 @@ select:focus, input[type=search]:focus {
 /* "不想玩他" — quiet until hovered: it sits on every row. */
 .rec-ban {
   grid-area: ban; justify-self: end;
-  background: #fff; color: var(--muted);
+  background: var(--btn-bg); color: var(--muted);
   border: 1px solid var(--line-2); border-radius: 8px;
   padding: 2px 6px; font-size: 10.5px; line-height: 1.45;
   cursor: pointer; font-family: inherit; white-space: nowrap;
@@ -715,7 +820,7 @@ select:focus, input[type=search]:focus {
 .recs > .empty-note {
   text-align: center; padding: 22px 10px; line-height: 1.7;
   border: 1px dashed var(--line-2); border-radius: var(--rad);
-  background: #fafafa;
+  background: var(--empty-bg);
 }
 
 /* ---------- ban list ---------- */
@@ -750,7 +855,7 @@ select:focus, input[type=search]:focus {
 .sheet {
   position: fixed; inset: 0; z-index: 60;
   display: flex; align-items: flex-end; justify-content: center;
-  background: rgba(0, 0, 0, .32);
+  background: var(--overlay);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
@@ -762,14 +867,14 @@ select:focus, input[type=search]:focus {
   max-height: 86vh; overflow-y: auto;
   overscroll-behavior: contain;
   padding: 22px 18px calc(20px + env(safe-area-inset-bottom));
-  background: #fff;
+  background: var(--sheet-bg);
   border: 1px solid var(--line);
   border-bottom: 0;
   border-radius: var(--rad-xl) var(--rad-xl) 0 0;
   box-shadow: 0 -16px 48px rgba(0, 0, 0, .18);
   animation: sheetIn .22s ease both;
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, .2) transparent;
+  scrollbar-color: var(--scrollbar) transparent;
 }
 @media (min-width: 720px) {
   .sheet-inner {
@@ -783,7 +888,7 @@ select:focus, input[type=search]:focus {
   content: "";
   position: sticky; top: 0; display: block;
   width: 38px; height: 4px; margin: -14px auto 12px;
-  border-radius: 99px; background: rgba(0, 0, 0, .18);
+  border-radius: 99px; background: var(--scrollbar);
 }
 @media (min-width: 720px) {
   .sheet-inner::before { display: none; }
@@ -806,7 +911,7 @@ select:focus, input[type=search]:focus {
 .detail-head img {
   width: 58px; height: 58px; flex: 0 0 auto;
   border-radius: 14px;
-  border: 1px solid rgba(0, 0, 0, .08);
+  border: 1px solid var(--line);
   box-shadow: 0 8px 20px -12px rgba(0, 0, 0, .2);
 }
 .detail-head h3 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
@@ -817,7 +922,7 @@ select:focus, input[type=search]:focus {
 }
 .score-cell {
   background: var(--panel-2);
-  border: 1px solid rgba(0, 0, 0, .05);
+  border: 1px solid var(--line);
   border-radius: var(--rad);
   padding: 10px 8px; text-align: center;
 }
@@ -847,11 +952,11 @@ table.mu th {
   letter-spacing: .03em; white-space: nowrap;
 }
 table.mu td {
-  padding: 7px 6px; border-bottom: 1px solid rgba(0, 0, 0, .06);
+  padding: 7px 6px; border-bottom: 1px solid var(--hairline-2);
   vertical-align: middle;
 }
 table.mu tbody tr:last-child td { border-bottom: none; }
-table.mu tbody tr:hover td { background: rgba(0, 0, 0, .02); }
+table.mu tbody tr:hover td { background: var(--hover-tint); }
 table.mu td.num {
   text-align: right; font-variant-numeric: tabular-nums;
   white-space: nowrap; color: var(--text-2);
@@ -859,14 +964,14 @@ table.mu td.num {
 table.mu .who { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 table.mu .who img {
   width: 24px; height: 24px; border-radius: 7px;
-  border: 1px solid rgba(0, 0, 0, .08);
+  border: 1px solid var(--line);
 }
 
 .note {
   margin-top: 14px; padding: 10px 12px;
   font-size: 12px; line-height: 1.65; color: var(--muted);
   background: var(--panel-2);
-  border: 1px solid rgba(0, 0, 0, .05);
+  border: 1px solid var(--line);
   border-left: 3px solid var(--yellow-bright);
   border-radius: var(--rad-sm);
 }
@@ -880,7 +985,7 @@ table.mu .who img {
   z-index: 40;
   display: flex; align-items: center; gap: 2px;
   padding: 4px;
-  background: rgba(255, 255, 255, .86);
+  background: var(--fab-bg);
   border: 1px solid var(--line);
   border-radius: 999px;
   box-shadow: 0 12px 32px -12px rgba(0, 0, 0, .22);
@@ -901,10 +1006,10 @@ table.mu .who img {
   cursor: pointer; white-space: nowrap;
   transition: background .15s, color .15s, box-shadow .15s;
 }
-.source-fab button:hover { color: var(--text); background: rgba(0, 0, 0, .04); }
+.source-fab button:hover { color: var(--text); background: var(--hover-tint); }
 .source-fab button.active {
   background: var(--accent);
-  color: #fff; font-weight: 600;
+  color: var(--on-accent); font-weight: 600;
   cursor: default;
 }
 .source-fab.loading { opacity: .55; pointer-events: none; }
@@ -920,7 +1025,7 @@ table.mu .who img {
   bottom: calc(64px + env(safe-area-inset-bottom));
   z-index: 41;
   max-width: min(340px, calc(100vw - 28px));
-  background: #fff;
+  background: var(--meta-bg);
   border: 1px solid rgba(215, 0, 21, .35);
   border-radius: var(--rad);
   padding: 10px 12px;
@@ -986,7 +1091,7 @@ body.drag-active [data-drop="ban"].drop-hover {
   pointer-events: none;
   display: flex; align-items: center; gap: 7px;
   padding: 6px 11px 6px 7px;
-  background: rgba(255, 255, 255, .96);
+  background: var(--ghost-bg);
   border: 1px solid var(--line-2);
   border-radius: 999px;
   font-size: 13px; font-weight: 600; color: var(--text);
@@ -1003,9 +1108,7 @@ body.drag-active [data-drop="ban"].drop-hover {
   }
   .mode-row { width: 100%; }
   .mode-row button { flex: 1; padding: 8px 8px; }
-  .weight-row { justify-content: space-between; }
-  .weight-row label.min-games { flex: 1 1 auto; justify-content: space-between; }
-  .weight-row select { flex: 1; margin-left: 8px; }
+  .weight-row { justify-content: flex-end; }
 }
 @media (max-width: 600px) {
   /* 16px form controls: iOS Safari zooms the page on focus below 16px. */

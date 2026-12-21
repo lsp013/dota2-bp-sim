@@ -1,16 +1,27 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f5f5f7">
-<!-- 站点只有浅色一套配色，声明出来可以让浏览器把滚动条、表单控件、
-     自动填充背景也渲染成浅色，避免深色控件在浅色底上突兀 -->
-<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#000000">
+<!-- 站点支持暗色 / 亮色两套配色，默认暗色；声明出来可以让浏览器把滚动条、
+     表单控件、自动填充背景也按当前主题渲染 -->
+<meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Dota 2 BP 模拟器：按当前版本胜率与英雄对位数据推荐克制敌方的选人。">
 <title>Dota 2 BP 模拟器</title>
+<script>
+  // 在样式生效前先套用已保存的主题，避免刷新时先闪一下默认暗色/亮色。
+  try {
+    var savedTheme = localStorage.getItem('dota2bp:theme');
+    if (savedTheme === 'light' || savedTheme === 'dark') {
+      document.documentElement.dataset.theme = savedTheme;
+      var themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) themeMeta.setAttribute('content', savedTheme === 'light' ? '#e9e9ee' : '#000000');
+    }
+  } catch (e) {}
+</script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -42,6 +53,15 @@
       title="觉得有用的话，去 GitHub 点个 Star ⭐"
       aria-label="在 GitHub 上给这个项目点 Star"
     ><span class="star-icon" aria-hidden="true">★</span><span class="star-label">Star</span><span id="starCount" class="star-count" hidden></span></a>
+    <button id="themeBtn" class="meta-btn theme-btn" type="button" aria-label="切换到亮色模式" title="切换到亮色模式">
+      <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2 12h2.2M19.8 12H22M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"></path>
+      </svg>
+      <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M20.2 14.2A8.2 8.2 0 0 1 9.8 3.8 8.5 8.5 0 1 0 20.2 14.2Z"></path>
+      </svg>
+    </button>
     <button id="metaBtn" class="meta-btn" type="button" aria-label="数据信息">数据</button>
   </div>
 </header>
@@ -59,13 +79,6 @@
     </div>
     <p class="hint" id="modeHint"></p>
     <div class="weight-row">
-      <label class="min-games">最小样本
-        <select id="minGames">
-          <option value="30" selected>30 场</option>
-          <option value="50">50 场</option>
-          <option value="100">100 场</option>
-        </select>
-      </label>
       <button id="resetBtn" class="btn danger" type="button" title="清空我方和敌方，ban 位保留">重置 BP</button>
     </div>
   </section>

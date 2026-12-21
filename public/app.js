@@ -12,6 +12,7 @@ import {
   MODES,
   MODE_KEYS,
   DEFAULT_MODE,
+  MIN_PAIR_GAMES,
 } from './lib/recommend.mjs';
 import {
   addHero,
@@ -170,10 +171,57 @@ const state = {
    * src/recommend.mjs. 优先克制 by default: this is a counter-pick tool.
    */
   mode: DEFAULT_MODE,
-  minGames: 30,
+  /** 'dark' (default) or 'light'; persisted in localStorage. */
+  theme: 'dark',
 };
 
 const $ = (sel) => document.querySelector(sel);
+
+/* ------------------------------------------------------------------ */
+/* theme                                                               */
+/* ------------------------------------------------------------------ */
+
+const THEME_KEY = 'dota2bp:theme';
+const THEME_META_COLOR = { dark: '#000000', light: '#e9e9ee' };
+
+/** Read the saved theme; anything missing or invalid falls back to dark. */
+function readStoredTheme() {
+  try {
+    if (typeof localStorage === 'undefined') return 'dark';
+    return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+/**
+ * Apply a theme to the document and keep the toggle button in sync.
+ *
+ * The button shows the theme it will switch TO: a sun while dark (tap for
+ * light), a moon while light (tap for dark). Persisting is opt-in so boot can
+ * apply the stored choice without rewriting it.
+ */
+function applyTheme(theme, persist = false) {
+  const t = theme === 'light' ? 'light' : 'dark';
+  document.documentElement?.setAttribute('data-theme', t);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  meta?.setAttribute('content', THEME_META_COLOR[t]);
+
+  const btn = $('#themeBtn');
+  if (btn) {
+    const label = t === 'dark' ? '切换到亮色模式' : '切换到暗色模式';
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+  }
+
+  if (persist) {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(THEME_KEY, t);
+    } catch {
+      /* private mode / quota: the toggle still works for this session */
+    }
+  }
+}
 
 const heroById = (id) => state.data.heroes.find((h) => h.id === id);
 const iconUrl = (name) =>
@@ -292,6 +340,8 @@ function updateSourceButtons() {
 /* ------------------------------------------------------------------ */
 
 async function boot() {
+  state.theme = readStoredTheme();
+  applyTheme(state.theme);
   try {
     state.data = await loadSource(state.source);
   } catch (err) {
@@ -370,9 +420,9 @@ function bindControls() {
     setMode(btn.dataset.mode);
   });
 
-  $('#minGames').addEventListener('change', (e) => {
-    state.minGames = Number(e.target.value);
-    render();
+  $('#themeBtn').addEventListener('click', () => {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    applyTheme(state.theme, true);
   });
 
   $('#resetBtn').addEventListener('click', () => {
@@ -530,7 +580,6 @@ function renderRecs() {
     enemyPicks: state.enemy,
     banned: state.ban,
     mode: state.mode,
-    minPairGames: state.minGames,
     limit: 20,
   });
 
@@ -593,7 +642,7 @@ function renderRecs() {
     // can look mediocre there. Naming the number keeps that signal visible
     // even when the hero's overall win rate drags its rank down.
     const best = (r.threats ?? [])
-      .filter((t) => t.g >= state.minGames)
+      .filter((t) => t.g >= MIN_PAIR_GAMES)
       .sort((a, b) => b.p - a.p)[0];
     if (best) {
       const foe = heroById(best.heroId);
@@ -1194,7 +1243,6 @@ function openDetail(heroId) {
     enemyPicks: state.enemy,
     banned: state.ban,
     mode: state.mode,
-    minPairGames: state.minGames,
     limit: 200,
   }).find((r) => r.heroId === heroId);
 

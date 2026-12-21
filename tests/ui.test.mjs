@@ -238,6 +238,7 @@ let elementFromPointResult = null;
 const docListeners = {};
 const documentStub = {
   body: new El('body'),
+  documentElement: new El('html'),
   createElement: (tag) => new El(tag),
   querySelector: (sel) => findAll(sel)[0] ?? null,
   querySelectorAll: (sel) => findAll(sel),
@@ -261,7 +262,7 @@ const IDS = [
   'ourSlots', 'enemySlots', 'ourCount', 'enemyCount', 'recs', 'poolPanel',
   'sourceFab', 'sourceNote', 'starBtn', 'starCount',
   'banSlots', 'banCount', 'banPanel',
-  'pool', 'search', 'sideToggle', 'resetBtn', 'minGames',
+  'pool', 'search', 'sideToggle', 'resetBtn', 'themeBtn',
   'modeRow', 'modeHint',
 ];
 for (const id of IDS) {
@@ -269,7 +270,6 @@ for (const id of IDS) {
   el.setAttribute('id', id);
   byId.set(id, el);
 }
-byId.get('minGames').value = '30';
 // Mirrors index.html: the hero-pool SECTION is the "drop here to remove" zone,
 // and the ban panel is a drop target of its own.
 byId.get('poolPanel').setAttribute('data-drop', 'pool');
@@ -371,6 +371,20 @@ const DATASET = {
 
 globalThis.document = documentStub;
 globalThis.window = windowStub;
+
+// A tiny localStorage so the theme preference can be read and written without
+// depending on Node's version (Node 20 has no global localStorage at all).
+const storage = new Map();
+Object.defineProperty(globalThis, 'localStorage', {
+  value: {
+    getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: (k) => storage.delete(k),
+    clear: () => storage.clear(),
+  },
+  configurable: true,
+  writable: true,
+});
 
 // Serve different content per URL so source switching is actually exercised.
 // This one keeps the OLD fat shape (derived fields included) on purpose, to
@@ -517,6 +531,37 @@ function scrollGesture(el, { pointerType = 'touch' } = {}) {
 
 test('boot defaults to the merged data source', () => {
   assert.deepEqual(activeSources(), ['both'], 'merged is the default source');
+});
+
+test('boot defaults to dark mode and the toggle button describes the next theme', () => {
+  assert.equal(documentStub.documentElement.getAttribute('data-theme'), 'dark');
+  assert.equal(q('themeBtn').getAttribute('aria-label'), '切换到亮色模式');
+});
+
+test('the theme button switches dark <-> light and remembers the choice', () => {
+  const root = documentStub.documentElement;
+  q('themeBtn').fire('click', {});
+  assert.equal(root.getAttribute('data-theme'), 'light');
+  assert.equal(q('themeBtn').getAttribute('aria-label'), '切换到暗色模式');
+  assert.equal(storage.get('dota2bp:theme'), 'light');
+
+  q('themeBtn').fire('click', {});
+  assert.equal(root.getAttribute('data-theme'), 'dark');
+  assert.equal(q('themeBtn').getAttribute('aria-label'), '切换到亮色模式');
+  assert.equal(storage.get('dota2bp:theme'), 'dark');
+});
+
+test('the minimum-sample control is gone from the page', async () => {
+  const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.ok(!html.includes('minGames'), 'the minGames select is removed');
+  assert.ok(!html.includes('最小样本'), 'the minimum-sample label is removed');
+});
+
+test('the page starts dark and exposes a theme toggle before JS runs', async () => {
+  const html = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<html[^>]*data-theme="dark"/, 'dark is the markup default');
+  assert.match(html, /id="themeBtn"/, 'the theme toggle exists');
+  assert.match(html, /content="dark light"/, 'the UA is told both schemes are supported');
 });
 
 test('the side toggle defaults to 加入敌方, and the buttons match the state', () => {
@@ -985,6 +1030,7 @@ test('formatStars keeps the count short', async () => {
 });
 
 test('the star count is rendered once GitHub answers', async () => {
+  storage.delete('dota2bp:stars');
   const { showStarCount } = await import('../public/app.js');
   githubStub = { stargazers_count: 1234 };
   q('starCount').hidden = true;
@@ -997,6 +1043,7 @@ test('the star count is rendered once GitHub answers', async () => {
 });
 
 test('a brand-new repo does not advertise "0" stars', async () => {
+  storage.delete('dota2bp:stars');
   const { showStarCount } = await import('../public/app.js');
   githubStub = { stargazers_count: 0 };
   const count = q('starCount');
@@ -1011,6 +1058,7 @@ test('a brand-new repo does not advertise "0" stars', async () => {
 });
 
 test('a GitHub failure leaves the star link alone', async () => {
+  storage.delete('dota2bp:stars');
   // Rate limited, offline, or the API shape changed: the count is decorative, so
   // nothing should throw and the link must keep working.
   const { showStarCount } = await import('../public/app.js');
