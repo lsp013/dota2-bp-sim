@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#070a11">
-<!-- 站点只有深色一套配色，声明出来可以让浏览器把滚动条、表单控件、
-     自动填充背景也渲染成深色，避免浅色控件在暗色底上突兀 -->
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#f5f5f7">
+<!-- 站点只有浅色一套配色，声明出来可以让浏览器把滚动条、表单控件、
+     自动填充背景也渲染成浅色，避免深色控件在浅色底上突兀 -->
+<meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="description" content="Dota 2 BP 模拟器：按当前版本胜率与英雄对位数据推荐克制敌方的选人。">
 <title>Dota 2 BP 模拟器</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -19,18 +19,16 @@
   <div class="brand">
     <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <clipPath id="bm"><rect x="2" y="2" width="28" height="28" rx="8"/></clipPath>
-        <linearGradient id="bmg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cf0b4"/><stop offset="1" stop-color="#1fa876"/></linearGradient>
-        <linearGradient id="bmr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff93a3"/><stop offset="1" stop-color="#e94f6b"/></linearGradient>
+        <linearGradient id="bmg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4a4a4d"/>
+          <stop offset="1" stop-color="#1d1d1f"/>
+        </linearGradient>
       </defs>
-      <g clip-path="url(#bm)">
-        <rect width="32" height="32" fill="#0c1320"/>
-        <path d="M16 4 L6 8.5 V16.2 C6 22 10 26.2 16 27.6 Z" fill="url(#bmg)"/>
-        <path d="M16 4 L26 8.5 V16.2 C26 22 22 26.2 16 27.6 Z" fill="url(#bmr)"/>
-        <rect x="15" y="3" width="2" height="26" fill="#070a11"/>
-        <path d="M16 9.5 L11.8 16 L16 22.5 L20.2 16 Z" fill="#070a11" opacity=".42"/>
-      </g>
-      <rect x="2" y="2" width="28" height="28" rx="8" fill="none" stroke="rgba(148,180,230,.35)" stroke-width="1"/>
+      <rect x="2" y="2" width="28" height="28" rx="8" fill="url(#bmg)"/>
+      <path d="M16 5.5 L7.5 9.5 V16.5 C7.5 21.8 11.2 25.7 16 27 Z" fill="#ffffff"/>
+      <path d="M16 5.5 L24.5 9.5 V16.5 C24.5 21.8 20.8 25.7 16 27 Z" fill="#ffffff" opacity=".55"/>
+      <path d="M16 10 L12.4 16 L16 22 L19.6 16 Z" fill="#1d1d1f" opacity=".22"/>
+      <rect x="2" y="2" width="28" height="28" rx="8" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1"/>
     </svg></span>
     <h1><b>Dota 2</b> <span>BP 模拟器</span></h1>
   </div>
