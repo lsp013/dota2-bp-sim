@@ -223,6 +223,20 @@ const winListeners = {};
 const windowStub = {
   /** The app reads this to tell a scroll from a drag. */
   scrollY: 0,
+  /** Location/history so shareable links can be exercised (syncUrl, copy link). */
+  location: {
+    origin: 'https://example.test',
+    pathname: '/dota2-bp-sim/',
+    search: '',
+    hash: '',
+  },
+  history: {
+    replaceState(_state, _title, url) {
+      const s = String(url);
+      const i = s.indexOf('#');
+      windowStub.location.hash = i === -1 ? '' : s.slice(i);
+    },
+  },
   addEventListener(type, fn) {
     (winListeners[type] ||= []).push(fn);
   },
@@ -264,6 +278,7 @@ const IDS = [
   'banSlots', 'banCount', 'banPanel',
   'pool', 'search', 'sideToggle', 'resetBtn', 'themeBtn',
   'modeRow', 'modeHint',
+  'undoBtn', 'redoBtn', 'shareBtn', 'clearBanBtn',
 ];
 for (const id of IDS) {
   const el = new El(id === 'pool' ? 'div' : 'section');
@@ -417,10 +432,15 @@ globalThis.fetch = async (url) => {
 // is what CI runs. Define it either way so the vibration path is exercised and
 // the harness behaves the same on both.
 Object.defineProperty(globalThis, 'navigator', {
-  value: { vibrate() {} },
+  value: {
+    vibrate() {},
+    clipboard: { writeText: async (text) => { clipboardWrites.push(text); } },
+  },
   configurable: true,
   writable: true,
 });
+/** Texts passed to navigator.clipboard.writeText by the share button. */
+const clipboardWrites = [];
 
 /* Load the REAL application module. */
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -1779,5 +1799,65 @@ test('the merged dataset pools counts from both sources', async () => {
   await settle();
   assert.match(q('metaPanel').innerHTML, /OpenDota/);
   assert.deepEqual(activeSources(), ['opendota']);
+});
+
+/* ---------------- undo / redo / share ---------------- */
+
+test('undo restores the previous draft and redo re-applies it', async () => {
+  await resetDraft();
+  clickToggle('enemy');
+  tapPoolItem(2);
+  assert.equal(count('enemy'), 1);
+  assert.equal(q('undoBtn').disabled, false, 'undo becomes available after a change');
+
+  q('undoBtn').fire('click', {});
+  assert.equal(count('enemy'), 0, 'undo removed the pick');
+  assert.equal(q('redoBtn').disabled, false, 'redo becomes available');
+
+  q('redoBtn').fire('click', {});
+  assert.equal(count('enemy'), 1, 'redo re-applied the pick');
+  assert.equal(q('redoBtn').disabled, true, 'redo is spent');
+});
+
+test('clear ban empties the ban list and can be undone', async () => {
+  await resetDraft();
+  clickToggle('ban');
+  tapPoolItem(3);
+  assert.equal(Number(q('banCount').textContent), 1);
+
+  q('clearBanBtn').fire('click', {});
+  assert.equal(Number(q('banCount').textContent), 0, 'clear ban emptied the list');
+
+  q('undoBtn').fire('click', {});
+  assert.equal(Number(q('banCount').textContent), 1, 'undo restored the ban');
+});
+
+test('the draft is mirrored into the URL hash', async () => {
+  await resetDraft();
+  clickToggle('our');
+  tapPoolItem(4);
+  assert.match(windowStub.location.hash, /(^|[#&])o=4(&|$)/, 'our pick appears in the hash');
+
+  clickMode('winrate');
+  assert.match(windowStub.location.hash, /m=winrate/, 'mode is recorded in the hash');
+
+  // Back to the default mode should drop m= again to keep links short.
+  clickMode('counter');
+  assert.doesNotMatch(windowStub.location.hash, /m=/, 'default mode is omitted');
+});
+
+test('the share button copies a link that carries the draft', async () => {
+  await resetDraft();
+  clickToggle('enemy');
+  tapPoolItem(6);
+  clipboardWrites.length = 0;
+
+  q('shareBtn').fire('click', {});
+  await settle();
+
+  const copied = clipboardWrites.at(-1);
+  assert.ok(copied, 'something was written to the clipboard');
+  assert.match(copied, /^https:\/\/example\.test\/dota2-bp-sim\//);
+  assert.match(copied, /#.*e=6/, 'the copied link carries the enemy pick');
 });
 

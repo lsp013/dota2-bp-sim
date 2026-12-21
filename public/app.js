@@ -27,6 +27,7 @@ import { hydrateDataset } from './lib/dataset.mjs';
 import { heroMatchesQuery } from './lib/heroNames.mjs';
 import { counterVerdict } from './lib/verdict.mjs';
 import { isCursorKey, moveCursor, clampCursor } from './lib/cursor.mjs';
+import { encodeDraft, parseDraftHash } from './lib/share.mjs';
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes';
 
@@ -173,7 +174,20 @@ const state = {
   mode: DEFAULT_MODE,
   /** 'dark' (default) or 'light'; persisted in localStorage. */
   theme: 'dark',
+  /** Hero lookup table for the current dataset (rebuilt when data changes). */
+  heroMap: null,
+  /** Reusable hero-pool tile elements, keyed by hero id. */
+  poolTiles: null,
+  /** Incremented whenever `data` is replaced, to invalidate derived caches. */
+  dataVersion: 0,
+  /** Memoised recommendation list for the current draft + mode. */
+  recCache: null,
+  /** Undo/redo stacks of draft snapshots (teams + bans). */
+  history: [],
+  future: [],
 };
+
+const HISTORY_LIMIT = 80;
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -223,7 +237,8 @@ function applyTheme(theme, persist = false) {
   }
 }
 
-const heroById = (id) => state.data.heroes.find((h) => h.id === id);
+const heroById = (id) =>
+  state.heroMap?.get(id) ?? state.data?.heroes.find((h) => h.id === id);
 const iconUrl = (name) =>
   `${CDN}/${name.replace('npc_dota_hero_', '')}.png`;
 
@@ -273,10 +288,13 @@ async function loadSource(source) {
   if (state.datasets[source]) return state.datasets[source];
 
   if (source === 'both') {
-    const base = await loadSource('opendota');
-    // STRATZ is optional: if it was never deployed the merge degrades to
-    // plain OpenDota rather than failing.
-    const extra = await loadSource('stratz').catch(() => null);
+    // Load both halves in parallel: boot used to wait for OpenDota to finish
+    // before even requesting STRATZ, which serialised two network round trips
+    // for no reason. STRATZ stays optional (degrades to OpenDota alone).
+    const [base, extra] = await Promise.all([
+      loadSource('opendota'),
+      loadSource('stratz').catch(() => null),
+    ]);
     // mergeDatasets returns slim rows, so hydrate once at the end.
     const merged = hydrateDataset(mergeDatasets(base, extra, { label: 'OpenDota+STRATZ' }));
     state.datasets.both = merged;
@@ -295,6 +313,19 @@ async function loadSource(source) {
   return state.datasets[source];
 }
 
+/**
+ * Install a dataset as the active one, rebuilding the lookup table and
+ * invalidating recommendation caches. Every path that changes `state.data`
+ * goes through here so those derived values can never go stale.
+ */
+function setData(ds) {
+  state.data = ds;
+  state.heroMap = new Map((ds.heroes ?? []).map((h) => [h.id, h]));
+  state.poolTiles = new Map();
+  state.dataVersion += 1;
+  state.recCache = null;
+}
+
 async function setSource(source) {
   if (source === state.source) return;
   const fab = $('#sourceFab');
@@ -303,7 +334,7 @@ async function setSource(source) {
   fab?.classList.add('loading');
   try {
     const ds = await loadSource(source);
-    state.data = ds;
+    setData(ds);
     state.source = source;
     updateSourceButtons();
     renderMeta();
@@ -343,13 +374,23 @@ async function boot() {
   state.theme = readStoredTheme();
   applyTheme(state.theme);
   try {
-    state.data = await loadSource(state.source);
+    setData(await loadSource(state.source));
   } catch (err) {
     $('#loading').classList.add('error');
     $('#loading').innerHTML =
       `数据加载失败：${err.message}<br><br>` +
       `请先运行 <code>npm run fetch</code> 生成 public/data/data.json`;
     return;
+  }
+  // A shared link restores the draft before the first render. Only ids that
+  // exist in the loaded dataset are accepted, so an old link cannot inject a
+  // nonexistent hero into the pool/team rendering.
+  const shared = readDraftFromLocation();
+  if (shared) {
+    state.our = shared.our;
+    state.enemy = shared.enemy;
+    state.ban = shared.ban;
+    state.mode = shared.mode;
   }
   $('#loading').hidden = true;
   $('#app').hidden = false;
@@ -359,6 +400,7 @@ async function boot() {
   updateSourceButtons();
   updateSideButtons();
   updateModeButtons();
+  updateHistoryButtons();
   render();
   // Fire and forget: the star link works whether or not this resolves.
   showStarCount();
@@ -429,10 +471,21 @@ function bindControls() {
     // Clears the two teams only. Bans are a standing preference ("I do not play
     // this hero"), so they survive a reset — otherwise every new draft would
     // start by re-banning the same heroes.
-    state.our = [];
-    state.enemy = [];
+    applyTeams({ ...teams(), our: [], enemy: [] });
     render();
   });
+
+  // Draft history. Undo/redo cover every draft mutation (tap, drag, ban,
+  // reset) so an accidental tap on a phone does not force re-entering the
+  // whole draft. The buttons are disabled when there is nothing to do.
+  $('#undoBtn')?.addEventListener('click', undo);
+  $('#redoBtn')?.addEventListener('click', redo);
+  $('#clearBanBtn')?.addEventListener('click', () => {
+    if (!state.ban.length) return;
+    applyTeams({ ...teams(), ban: [] });
+    render();
+  });
+  $('#shareBtn')?.addEventListener('click', copyShareLink);
 
   $('#search').addEventListener('input', () => {
     // A new query means a new list, so the box goes back to the first match —
@@ -468,7 +521,25 @@ function bindControls() {
     if (e.target.id === 'detail') closeDetail();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeDetail();
+    if (e.key === 'Escape') {
+      closeDetail();
+      return;
+    }
+    // Ctrl/Cmd+Z / Ctrl+Shift+Z / Ctrl+Y. Leave text inputs alone so the
+    // browser's own text undo keeps working inside the search box.
+    const mod = e.ctrlKey || e.metaKey;
+    if (!mod) return;
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const key = String(e.key ?? '').toLowerCase();
+    if (key === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+    } else if (key === 'y') {
+      e.preventDefault();
+      redo();
+    }
   });
 }
 
@@ -481,6 +552,8 @@ function render() {
   renderBanPanel();
   renderRecs();
   renderPool();
+  updateHistoryButtons();
+  syncUrl();
 }
 
 /**
@@ -571,17 +644,41 @@ function renderTeams() {
   $('#banPanel')?.classList.toggle('active-target', state.activeSide === 'ban');
 }
 
-function renderRecs() {
-  const el = $('#recs');
-  el.innerHTML = '';
+/**
+ * Full ranked list for the current draft, memoised.
+ *
+ * Both the recommendation panel (top 20) and the detail sheet (any hero) need
+ * the same ranking. The old code ran the engine twice — once with limit 20 and
+ * again with limit 200 when opening a card — even though the loop scores every
+ * candidate either way. One cache entry per draft+mode makes opening a card
+ * free and keeps mode switching from recomputing identical states.
+ */
+function recommendAll() {
+  const key = [
+    state.dataVersion,
+    state.our.join(','),
+    state.enemy.join(','),
+    state.ban.join(','),
+    state.mode,
+  ].join('|');
+  if (state.recCache?.key === key) return state.recCache.recs;
 
   const recs = recommend(state.data, {
     ourPicks: state.our,
     enemyPicks: state.enemy,
     banned: state.ban,
     mode: state.mode,
-    limit: 20,
+    limit: state.data.heroes.length,
   });
+  state.recCache = { key, recs };
+  return recs;
+}
+
+function renderRecs() {
+  const el = $('#recs');
+  el.innerHTML = '';
+
+  const recs = recommendAll().slice(0, 20);
 
   if (!recs.length) {
     el.innerHTML = '<p class="empty-note">暂无可用推荐（数据不足或英雄已选完）。</p>';
@@ -621,7 +718,7 @@ function renderRecs() {
     // Draggable into any panel, exactly like a pool tile.
     makeDraggable(card, r.heroId, null);
 
-    const img = makeIcon(state.data.heroes.find((h) => h.id === r.heroId).name);
+    const img = makeIcon(heroById(r.heroId).name);
 
     const main = document.createElement('div');
     main.className = 'rec-main';
@@ -641,9 +738,10 @@ function renderRecs() {
     // matchup (e.g. Ancient Apparition at 62.9% over 35 games vs Necrophos)
     // can look mediocre there. Naming the number keeps that signal visible
     // even when the hero's overall win rate drags its rank down.
-    const best = (r.threats ?? [])
-      .filter((t) => t.g >= MIN_PAIR_GAMES)
-      .sort((a, b) => b.p - a.p)[0];
+    const best = (r.threats ?? []).reduce(
+      (top, t) => (t.g >= MIN_PAIR_GAMES && (!top || t.p > top.p) ? t : top),
+      null
+    );
     if (best) {
       const foe = heroById(best.heroId);
       if (foe) bits.push(`最克 ${foe.n} ${pct(best.p)} (${best.g} 场)`);
@@ -717,6 +815,7 @@ function setMode(mode) {
   state.mode = MODE_KEYS.includes(mode) ? mode : DEFAULT_MODE;
   updateModeButtons();
   renderRecs();
+  syncUrl();
 }
 
 /**
@@ -773,13 +872,20 @@ function renderPool() {
   // or a hero moved), so keep the box inside the new range.
   state.cursor = clampCursor(state.cursor, list.length);
 
+  // Tiles are built once per hero and reused across renders: typing a letter or
+  // picking a hero used to recreate 127 buttons + icons on every change.
+  state.poolTiles ??= new Map();
   list.forEach((h, index) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
+    let btn = state.poolTiles.get(h.id);
+    if (!btn) {
+      btn = createPoolTile(h);
+      state.poolTiles.set(h.id, btn);
+    }
     const isUsed = used.has(h.id);
-    btn.className = 'pool-item' + (isUsed ? ` used used-${usedSide(h.id)}` : '');
-    if (index === state.cursor) btn.classList.add('cursor');
-    btn.dataset.hero = String(h.id);
+    btn.className =
+      'pool-item' +
+      (isUsed ? ` used used-${usedSide(h.id)}` : '') +
+      (index === state.cursor ? ' cursor' : '');
     // The tile doubles as a toggle, so the tooltip says what this tap will do.
     btn.title = isUsed
       ? `${h.n} · 点击取回`
@@ -788,30 +894,38 @@ function renderPool() {
     // grid you navigate by recognising portraits. The name stays as the
     // accessible label and the hover tooltip, so it is still discoverable.
     btn.setAttribute('aria-label', btn.title);
-
-    // Tap to place, tap again to take back. Deciding which is which lives in
-    // src/draft.mjs so it is unit-tested rather than inferred here.
-    btn.addEventListener('click', () => {
-      // Consume the click that the drag gesture itself generated; a later,
-      // unrelated click must still work.
-      if (DND.justDragged) {
-        DND.justDragged = false;
-        return;
-      }
-      const action = resolvePoolTap(teams(), h.id, state.activeSide);
-      if (action.type === 'add') addTo(action.side, h.id);
-      else if (action.type === 'remove') removeFrom(action.side, h.id);
-    });
-    makeDraggable(btn, h.id, null);
-
-    const img = makeIcon(h.name);
-    btn.append(img);
     el.appendChild(btn);
   });
 
   // Keep the cursor visible in a long list. Optional-chained because the test
   // harness has no layout.
   el.querySelector('.pool-item.cursor')?.scrollIntoView?.({ block: 'nearest' });
+}
+
+/** Build one pool tile; event handlers read `state` at click time. */
+function createPoolTile(h) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.dataset.hero = String(h.id);
+
+  // Tap to place, tap again to take back. Deciding which is which lives in
+  // src/draft.mjs so it is unit-tested rather than inferred here.
+  btn.addEventListener('click', () => {
+    // Consume the click that the drag gesture itself generated; a later,
+    // unrelated click must still work.
+    if (DND.justDragged) {
+      DND.justDragged = false;
+      return;
+    }
+    const action = resolvePoolTap(teams(), h.id, state.activeSide);
+    if (action.type === 'add') addTo(action.side, h.id);
+    else if (action.type === 'remove') removeFrom(action.side, h.id);
+  });
+  makeDraggable(btn, h.id, null);
+
+  const img = makeIcon(h.name);
+  btn.append(img);
+  return btn;
 }
 
 /**
@@ -831,6 +945,20 @@ function gridColumns() {
   return inFirstRow >= tiles.length ? 1 : inFirstRow;
 }
 
+/**
+ * Move the visual cursor between existing pool tiles without rebuilding the
+ * list. Arrow keys fire on every repeat, and rebuilding 127 tiles (with icons)
+ * per keypress made long presses visibly janky.
+ */
+function updatePoolCursor(from, to) {
+  const tiles = [...($('#pool')?.querySelectorAll('.pool-item') ?? [])];
+  if (tiles[from]) tiles[from].classList.remove('cursor');
+  const next = tiles[to];
+  if (!next) return;
+  next.classList.add('cursor');
+  next.scrollIntoView?.({ block: 'nearest' });
+}
+
 /** Move the pool cursor, or select the hero under it. */
 function onPoolKeydown(e) {
   const tiles = [...($('#pool')?.querySelectorAll('.pool-item') ?? [])];
@@ -838,10 +966,11 @@ function onPoolKeydown(e) {
 
   if (isCursorKey(e.key)) {
     e.preventDefault();
+    const prev = state.cursor;
     const next = moveCursor(state.cursor, total, e.key, { columns: gridColumns() });
     if (next === state.cursor) return;
     state.cursor = next;
-    renderPool();
+    updatePoolCursor(prev, next);
     return;
   }
 
@@ -862,10 +991,167 @@ function onPoolKeydown(e) {
 
 const teams = () => ({ our: state.our, enemy: state.enemy, ban: state.ban });
 
-function applyTeams(next) {
-  state.our = next.our;
-  state.enemy = next.enemy;
-  state.ban = next.ban ?? [];
+/** Deep-copied snapshot of the draft, for the undo stack. */
+function draftSnapshot() {
+  return { our: [...state.our], enemy: [...state.enemy], ban: [...state.ban] };
+}
+
+function sameDraft(a, b) {
+  const eq = (x, y) =>
+    x.length === y.length && x.every((v, i) => v === y[i]);
+  return eq(a.our, b.our) && eq(a.enemy, b.enemy) && eq(a.ban, b.ban);
+}
+
+/**
+ * Install a new draft.
+ *
+ * Every mutation (tap, drag, ban, reset, undo) ends here, so this is the one
+ * place that records undo history and drops the memoised recommendation list.
+ * `record: false` is used by undo/redo themselves, which already manage the
+ * stacks.
+ */
+function applyTeams(next, { record = true } = {}) {
+  const before = draftSnapshot();
+  const nextTeams = {
+    our: [...(next.our ?? [])],
+    enemy: [...(next.enemy ?? [])],
+    ban: [...(next.ban ?? [])],
+  };
+  if (record && !sameDraft(before, nextTeams)) {
+    state.history.push(before);
+    if (state.history.length > HISTORY_LIMIT) state.history.shift();
+    state.future = [];
+  }
+  state.our = nextTeams.our;
+  state.enemy = nextTeams.enemy;
+  state.ban = nextTeams.ban;
+  state.recCache = null;
+  updateHistoryButtons();
+}
+
+function undo() {
+  if (!state.history.length) return;
+  state.future.push(draftSnapshot());
+  applyTeams(state.history.pop(), { record: false });
+  render();
+}
+
+function redo() {
+  if (!state.future.length) return;
+  state.history.push(draftSnapshot());
+  applyTeams(state.future.pop(), { record: false });
+  render();
+}
+
+/** Enable/disable the undo/redo/clear-ban buttons for the current state. */
+function updateHistoryButtons() {
+  const undoBtn = $('#undoBtn');
+  const redoBtn = $('#redoBtn');
+  const clearBanBtn = $('#clearBanBtn');
+  if (undoBtn) {
+    undoBtn.disabled = state.history.length === 0;
+    undoBtn.setAttribute('aria-disabled', String(state.history.length === 0));
+  }
+  if (redoBtn) {
+    redoBtn.disabled = state.future.length === 0;
+    redoBtn.setAttribute('aria-disabled', String(state.future.length === 0));
+  }
+  if (clearBanBtn) {
+    clearBanBtn.disabled = state.ban.length === 0;
+    clearBanBtn.setAttribute('aria-disabled', String(state.ban.length === 0));
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* shareable links                                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Read a draft from the URL hash, keeping only ids that exist in the loaded
+ * dataset. A link from an older patch may name a hero that no longer exists,
+ * and rendering code assumes every id resolves.
+ */
+function readDraftFromLocation() {
+  if (typeof window === 'undefined' || !window.location) return null;
+  const parsed = parseDraftHash(window.location.hash);
+  if (!parsed) return null;
+  const valid = new Set((state.data?.heroes ?? []).map((h) => h.id));
+  const keep = (ids, max) => ids.filter((id) => valid.has(id)).slice(0, max);
+  return {
+    our: keep(parsed.our, 5),
+    enemy: keep(parsed.enemy, 5),
+    ban: keep(parsed.ban, 200),
+    mode: parsed.mode,
+  };
+}
+
+/** Keep the address bar in sync so copying the URL by hand also works. */
+function syncUrl() {
+  if (typeof window === 'undefined') return;
+  const loc = window.location;
+  if (!loc || !window.history?.replaceState) return;
+  try {
+    const hash = encodeDraft({ ...teams(), mode: state.mode });
+    const url = loc.pathname + (loc.search ?? '') + hash;
+    window.history.replaceState(null, '', url);
+  } catch {
+    // Sandboxed/opaque origins (e.g. some file:// contexts) can refuse this.
+  }
+}
+
+function shareUrl() {
+  const loc = typeof window !== 'undefined' ? window.location : null;
+  const base = loc
+    ? (loc.origin && loc.origin !== 'null' ? loc.origin : '') + loc.pathname + (loc.search ?? '')
+    : '';
+  return base + encodeDraft({ ...teams(), mode: state.mode });
+}
+
+async function copyShareLink() {
+  const url = shareUrl();
+  const btn = $('#shareBtn');
+  const original = btn?.textContent;
+  const done = (ok) => {
+    if (!btn) return;
+    btn.textContent = ok ? '已复制' : '复制失败';
+    setTimeout(() => {
+      btn.textContent = original;
+    }, 1200);
+  };
+
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+      done(true);
+      return;
+    }
+  } catch {
+    // fall through to the legacy path
+  }
+
+  // Legacy fallback: a temporary textarea + execCommand('copy').
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = url;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select?.();
+    const ok = document.execCommand?.('copy');
+    ta.remove();
+    done(Boolean(ok));
+    if (ok) return;
+  } catch {
+    // fall through to prompt
+  }
+  // Last resort: show the link so the user can copy it manually.
+  try {
+    window.prompt?.('复制这个链接分享阵容：', url);
+  } catch {
+    // nothing more we can do
+  }
+  done(false);
 }
 
 /**
@@ -1238,13 +1524,7 @@ function openDetail(heroId) {
       </table>`;
   };
 
-  const rec = recommend(state.data, {
-    ourPicks: state.our,
-    enemyPicks: state.enemy,
-    banned: state.ban,
-    mode: state.mode,
-    limit: 200,
-  }).find((r) => r.heroId === heroId);
+  const rec = recommendAll().find((r) => r.heroId === heroId);
 
   $('#detailBody').innerHTML = `
     <div class="detail-head">

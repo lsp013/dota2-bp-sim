@@ -79,6 +79,9 @@
     </div>
     <p class="hint" id="modeHint"></p>
     <div class="weight-row">
+      <button id="undoBtn" class="btn" type="button" title="撤销（Ctrl+Z）" disabled>撤销</button>
+      <button id="redoBtn" class="btn" type="button" title="重做（Ctrl+Shift+Z）" disabled>重做</button>
+      <button id="shareBtn" class="btn" type="button" title="复制当前阵容的分享链接">分享</button>
       <button id="resetBtn" class="btn danger" type="button" title="清空我方和敌方，ban 位保留">重置 BP</button>
     </div>
   </section>
@@ -95,7 +98,10 @@
   </section>
 
   <section class="panel ban-panel" id="banPanel" data-drop="ban">
-    <h3>ban位 <span id="banCount">0</span> <small>禁用的英雄不会出现在推荐里，数量不限</small></h3>
+    <h3>
+      ban位 <span id="banCount">0</span> <small>禁用的英雄不会出现在推荐里，数量不限</small>
+      <button id="clearBanBtn" class="btn small ban-clear" type="button" title="清空所有 ban 位" disabled>清空 ban</button>
+    </h3>
     <div id="banSlots" class="slots"></div>
   </section>
 

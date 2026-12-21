@@ -196,6 +196,90 @@ export function heroBase(matchups, heroId) {
 }
 
 /**
+ * Per-dataset lookup tables, cached by object identity.
+ *
+ * `recommend()` is called on every draft change and on every mode switch. The
+ * hero list and the per-hero base totals are the same for every call against
+ * the same dataset, so rebuilding them each time was pure waste. The cache is
+ * a WeakMap: switching datasets or discarding one releases the entry with it.
+ *
+ * The hero count is part of the cache key because tests (and any future caller)
+ * may append a hero to a fixture and call again; a changed list rebuilds.
+ */
+const PREPARED = new WeakMap();
+
+export function prepareDataset(dataset) {
+  if (!dataset || typeof dataset !== 'object') return null;
+  const heroes = dataset.heroes ?? [];
+  const matchups = dataset.matchups ?? {};
+  const cached = PREPARED.get(dataset);
+  if (cached && cached.heroCount === heroes.length && cached.matchups === matchups) {
+    return cached;
+  }
+
+  const heroMap = new Map();
+  const bases = new Map();
+  for (const hero of heroes) {
+    heroMap.set(hero.id, hero);
+    const base = heroBase(matchups, hero.id);
+    if (base) bases.set(hero.id, base);
+  }
+  const prepared = { dataset, heroCount: heroes.length, matchups, heroes, heroMap, bases };
+  PREPARED.set(dataset, prepared);
+  return prepared;
+}
+
+/**
+ * Resolve a candidate's matchup rows against a list of opponent ids.
+ * The row keeps `heroId` so callers do not have to zip ids and rows again.
+ */
+function pairRows(matchups, heroId, ids) {
+  const rows = [];
+  for (const id of ids) {
+    const row = lookupPair(matchups, heroId, id);
+    if (!row) continue;
+    row.heroId = id;
+    rows.push(row);
+  }
+  return rows;
+}
+
+/**
+ * Pool the rows that pass the sample threshold.
+ *
+ * Kept separate from vsSet so recommend() can resolve the enemy rows ONCE and
+ * reuse them for the pooled counter score and for the per-enemy breakdown. The
+ * old code looked every pair up twice per candidate.
+ */
+function summarizeRows(rows, total, minGames) {
+  if (!total) {
+    return { value: null, raw: null, samples: 0, wins: 0, covered: 0, total: 0 };
+  }
+  let wins = 0;
+  let games = 0;
+  let used = 0;
+  for (const row of rows) {
+    if (!isRankable(row.g) || row.g < minGames) continue;
+    wins += row.w;
+    games += row.g;
+    used++;
+  }
+  if (!used) {
+    return { value: null, raw: null, samples: 0, wins: 0, covered: 0, total };
+  }
+  return {
+    // Shrinkage estimate — this is what the ranking uses.
+    value: shrink(wins, games),
+    // Unshrunk pooled rate, kept for display and debugging.
+    raw: games ? wins / games : null,
+    samples: games,
+    wins,
+    covered: used,
+    total,
+  };
+}
+
+/**
  * How well `heroId` fares against a set of opponent ids.
  *
  * Counts are POOLED across the opponents and then shrunk once, rather than
@@ -209,29 +293,7 @@ export function vsSet(matchups, heroId, ids, minGames = MIN_PAIR_GAMES) {
   if (!ids.length) {
     return { value: null, raw: null, samples: 0, wins: 0, covered: 0, total: 0 };
   }
-  let wins = 0;
-  let games = 0;
-  let used = 0;
-  for (const id of ids) {
-    const row = lookupPair(matchups, heroId, id);
-    if (!row || !isRankable(row.g) || row.g < minGames) continue;
-    wins += row.w;
-    games += row.g;
-    used++;
-  }
-  if (!used) {
-    return { value: null, raw: null, samples: 0, wins: 0, covered: 0, total: ids.length };
-  }
-  return {
-    // Shrinkage estimate — this is what the ranking uses.
-    value: shrink(wins, games),
-    // Unshrunk pooled rate, kept for display and debugging.
-    raw: games ? wins / games : null,
-    samples: games,
-    wins,
-    covered: used,
-    total: ids.length,
-  };
+  return summarizeRows(pairRows(matchups, heroId, ids), ids.length, minGames);
 }
 
 /**
@@ -319,7 +381,9 @@ export function recommend(dataset, opts = {}) {
   const weights = opts.weights ?? preset.weights;
   const counterFirst = opts.counterFirst ?? (!opts.weights && preset.counterFirst);
 
+  const prepared = prepareDataset(dataset);
   const { matchups, heroes } = dataset;
+  const bases = prepared?.bases ?? new Map();
   const unavailable = new Set([...ourPicks, ...enemyPicks, ...banned]);
 
   const wSum = weights.counter + weights.synergy + weights.base || 1;
@@ -329,9 +393,13 @@ export function recommend(dataset, opts = {}) {
   for (const hero of heroes) {
     if (unavailable.has(hero.id)) continue;
 
-    const counter = vsSet(matchups, hero.id, enemyPicks, minPairGames);
-    const synergy = vsSet(matchups, hero.id, ourPicks, minPairGames);
-    const base = heroBase(matchups, hero.id);
+    // Resolve each pair ONCE. The enemy rows feed both the pooled counter
+    // score and the per-enemy breakdown, so the old double lookup is gone.
+    const enemyRows = pairRows(matchups, hero.id, enemyPicks);
+    const allyRows = pairRows(matchups, hero.id, ourPicks);
+    const counter = summarizeRows(enemyRows, enemyPicks.length, minPairGames);
+    const synergy = summarizeRows(allyRows, ourPicks.length, minPairGames);
+    const base = bases.get(hero.id) ?? heroBase(matchups, hero.id);
     if (!base) continue;
 
     // A hero with no usable data at all is not worth recommending.
@@ -377,7 +445,7 @@ export function recommend(dataset, opts = {}) {
 
     const total = wUsed > 0 ? acc / (wUsed / wSum) : 0;
 
-    const threats = threatBreakdown(matchups, hero.id, enemyPicks, minPairGames);
+    const threats = threatsFromRows(enemyRows, minPairGames);
     scored.push({
       heroId: hero.id,
       name: hero.n,
@@ -406,13 +474,21 @@ export function recommend(dataset, opts = {}) {
  * "strong vs Medusa (56% over 320 games), weak vs Axe (44% over 210)".
  */
 export function threatBreakdown(matchups, heroId, enemyIds, minGames = MIN_PAIR_GAMES) {
-  const rows = [];
-  for (const id of enemyIds) {
-    const row = lookupPair(matchups, heroId, id);
-    if (!row || row.g < minGames) continue;
-    rows.push({ heroId: id, ...row });
+  return threatsFromRows(pairRows(matchups, heroId, enemyIds), minGames);
+}
+
+/**
+ * Filter already-resolved rows down to the per-enemy breakdown, strongest
+ * matchup first. Sorting by `lb` (the conservative lower bound) keeps a
+ * small-sample upset from topping the explanation.
+ */
+function threatsFromRows(rows, minGames) {
+  const threats = [];
+  for (const row of rows) {
+    if (row.g < minGames) continue;
+    threats.push(row);
   }
-  rows.sort((a, b) => b.lb - a.lb);
-  return rows;
+  threats.sort((a, b) => b.lb - a.lb);
+  return threats;
 }
 

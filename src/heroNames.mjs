@@ -425,6 +425,32 @@ export function heroSearchTerms(hero) {
 }
 
 /**
+ * Per-hero search index, cached by object identity.
+ *
+ * The pool re-filters all ~127 heroes on every keystroke. Lowercasing and
+ * tokenising every alias each time was the bulk of that work; the aliases never
+ * change for a given hero object, so build the lowercase/token forms once.
+ */
+const SEARCH_INDEX = new WeakMap();
+
+function heroIndex(hero) {
+  const cached = SEARCH_INDEX.get(hero);
+  if (cached) return cached;
+  const named = [hero.n, heroChineseName(hero), ...(HERO_NICKNAMES[hero.id] ?? [])]
+    .filter(Boolean)
+    .map((term) => {
+      const lower = String(term).toLowerCase();
+      return { lower, tokens: lower.split(/[^a-z0-9]+/) };
+    });
+  const index = {
+    named,
+    nameLower: String(hero.name ?? '').toLowerCase(),
+  };
+  SEARCH_INDEX.set(hero, index);
+  return index;
+}
+
+/**
  * Does a hero match a search box query?
  * Matches across every alias; an empty query matches everything.
  *
@@ -442,16 +468,23 @@ export function heroMatchesQuery(hero, query) {
   const q = String(query ?? '').trim().toLowerCase();
   if (!q) return true;
 
-  if (/[^a-z0-9]/.test(q) && matchesTerm(hero.name, q)) return true;
+  const cjk = HAS_CJK.test(q);
+  const literal = /[^a-z0-9]/.test(q);
+  const index = heroIndex(hero);
 
-  const named = [hero.n, heroChineseName(hero), ...(HERO_NICKNAMES[hero.id] ?? [])]
-    .filter(Boolean)
-    .some((term) => matchesTerm(term, q));
+  // Latin-with-punctuation (and any CJK) queries are plain substring matches.
+  if (literal && index.nameLower.includes(q)) return true;
+
+  const named = index.named.some((entry) =>
+    cjk || literal
+      ? entry.lower.includes(q)
+      : entry.tokens.some((token) => token.startsWith(q))
+  );
   if (named) return true;
 
   // Pinyin only makes sense for a plain ASCII query, after folding any umlaut.
   const pyQuery = foldUmlaut(q);
-  if (HAS_CJK.test(q) || !/^[a-z0-9]+$/.test(pyQuery)) return false;
+  if (cjk || !/^[a-z0-9]+$/.test(pyQuery)) return false;
   return matchesPinyin(hero.id, pyQuery);
 }
 
