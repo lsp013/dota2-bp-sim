@@ -106,7 +106,7 @@ export const HERO_PINYIN = {
   84: { f: ['shirenmomofashi', 'lanpang', 'shirenmo'], i: ['srmmfs', 'lp', 'srm'] },
   85: { f: ['buxiushiwang', 'shiwang'], i: ['bxsw', 'sw'] },
   86: { f: ['labike'], i: ['lbk'] },
-  87: { f: ['ganraozhe', 'ganrao'], i: ['grz', 'gr'] },
+  87: { f: ['ganraozhe', 'ganrao', 'saer'], i: ['grz', 'gr', 'se'] },
   88: { f: ['siyecike', 'xiaoqiang'], i: ['syck', 'xq'] },
   89: { f: ['najiahaiyao', 'xiaonajia'], i: ['njhy', 'xnj'] },
   90: { f: ['guangzhishouwei', 'guangfa'], i: ['gzsw', 'gf'] },
@@ -147,7 +147,7 @@ export const HERO_PINYIN = {
   137: { f: ['shou', 'yeshou'], i: ['s', 'ys'] },
   138: { f: ['qiongyingbiling', 'nailv', 'nailu'], i: ['qybl', 'nl'] },
   145: { f: ['kai', 'kaizi'], i: ['k', 'kz'] },
-  150: { f: ['beigezhiyou', 'beige'], i: ['bgzy', 'bg'] },
+  150: { f: ['beigezhiyou', 'beige', 'xiaobei', 'boge'], i: ['bgzy', 'bg', 'xb'] },
   155: { f: ['langge', 'lage'], i: ['lg'] },
 };
 

@@ -277,7 +277,7 @@ export const HERO_NICKNAMES = {
   84: ['蓝胖', 'Ogre', '食人魔'],
   85: ['尸王', 'Undying'],
   86: ['Rubick'],
-  87: ['Disruptor', '干扰'],
+  87: ['Disruptor', '干扰', '萨尔'],
   88: ['小强', 'Nyx'],
   89: ['小娜迦', 'Naga'],
   90: ['光法', 'KOTL'],
@@ -318,7 +318,7 @@ export const HERO_NICKNAMES = {
   137: ['野兽', 'Primal Beast', '獸'],
   138: ['奶绿', 'Muerta'],
   145: ['Kez', '凯兹', '凯滋'],
-  150: ['贝格', 'Bex', 'Bogg', 'Bex & Bogg'],
+  150: ['贝格', 'Bex', 'Bogg', 'Bex & Bogg', '小贝', '波格'],
   155: ['Largo', '朗格', '拉戈'],
 };
 

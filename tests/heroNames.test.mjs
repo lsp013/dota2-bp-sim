@@ -316,6 +316,20 @@ test('search finds heroes by nickname', async () => {
   assert.ok(find('NEC').includes('Necrophos'), 'uppercase nickname');
 });
 
+test('REGRESSION: 小贝 finds 贝格至友 and 萨尔 finds 干扰者 (Chinese + pinyin)', async () => {
+  const heroes = await readHeroes();
+  const find = (q) => heroes.filter((h) => heroMatchesQuery(h, q)).map((h) => h.n);
+
+  // Bex & Bogg is the newest hero; 小贝 (Bex) / 波格 (Bogg) are how players
+  // split the duo's names. Disruptor is Thrall, 萨尔 in the community.
+  assert.ok(find('小贝').includes('Bex & Bogg'), '小贝 -> Bex');
+  assert.ok(find('xiaobei').includes('Bex & Bogg'), '小贝 pinyin');
+  assert.ok(find('波格').includes('Bex & Bogg'), '波格 -> Bogg');
+  assert.ok(find('boge').includes('Bex & Bogg'), '波格 pinyin');
+  assert.ok(find('萨尔').includes('Disruptor'), '萨尔 -> Thrall');
+  assert.ok(find('saer').includes('Disruptor'), '萨尔 pinyin');
+});
+
 test('search still works for English and internal names', async () => {
   const heroes = await readHeroes();
   const find = (q) => heroes.filter((h) => heroMatchesQuery(h, q)).map((h) => h.n);
